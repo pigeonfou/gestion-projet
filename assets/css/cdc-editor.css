@@ -93,8 +93,13 @@
   .cdc-sf-card > summary::after { margin-left:auto; }
 }
 
-/* Shared controls keep the same position and dimensions in both stages. */
-.sf-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.6rem; margin:0 0 1rem; }
-.sf-sort-control { display:grid; gap:.35rem; margin:0; color:var(--text-secondary); font-size:.85rem; }
-.sf-sort-control select { width:auto; max-width:100%; min-height:2.4rem; }
-.sf-toolbar .btn { width:auto; margin:0; min-height:2.4rem; }
+/* Quiet secondary controls, shared by the CDC and studies. */
+.sf-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.25rem .6rem; margin:0 0 .65rem; }
+.sf-sort-control { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:0; color:var(--text-secondary); font-size:.75rem; font-weight:400; }
+.pf-app .sf-toolbar .form-control,
+.pf-app .sf-toolbar .btn { width:auto; max-width:100%; min-height:1.9rem; height:auto; margin:0; padding:.25rem .45rem; font-size:.75rem; font-weight:400; line-height:1.4; color:var(--text-secondary); background-color:transparent; box-shadow:none; border-radius:.3rem; }
+.pf-app .sf-toolbar .form-control { padding-right:1.6rem; border:1px solid var(--border-default); }
+.pf-app .sf-toolbar .btn { border:1px solid transparent; background-image:none; }
+.pf-app .sf-toolbar .btn:hover { color:var(--text-primary); background:var(--surface-raised); border-color:var(--border-default); transform:none; }
+.sf-toolbar :is(button,select):focus-visible { outline:2px solid var(--action-link); outline-offset:2px; }
+@media(max-width:650px) { .sf-toolbar { justify-content:flex-start; } }

@@ -413,7 +413,7 @@ if ($historyEmbedded) {
     <?php require __DIR__ . '/includes/views/decision_history.php'; ?>
     </main><script src="<?= url('assets/js/st-references.js?v=2') ?>"></script>
 <?php if ($view === 'processus' && $currentStep === 2): ?>
-<link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=4')?>">
+<link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=5')?>">
 <link rel="stylesheet" href="<?=url('assets/css/etudes-fiches.css?v=3')?>">
 <script src="<?=url('assets/js/etudes-fiches.js?v=3')?>"></script>
 <?php endif; ?>
@@ -1307,7 +1307,7 @@ function stepClass(int $n, int $displayed, array $validated): string
 <script src="<?= url('assets/js/st-references.js?v=2') ?>"></script>
 <script src="<?= url('assets/js/st-hierarchy.js?v=3') ?>"></script>
 <?php if ($view === 'processus' && $currentStep === 2): ?>
-<link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=4')?>">
+<link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=5')?>">
 <link rel="stylesheet" href="<?=url('assets/css/etudes-fiches.css?v=3')?>">
 <script src="<?=url('assets/js/etudes-fiches.js?v=3')?>"></script>
 <?php endif; ?>
