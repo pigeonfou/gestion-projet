@@ -187,7 +187,14 @@
     if (!submitting && baseline !== signature()) { event.preventDefault(); event.returnValue = ''; }
   });
   form.classList.add('etudes-fiches');
-  form.closest('.r1b-step-workspace')?.classList.add('ef-workspace');
+  form.addEventListener('sf-fold-all', event => {
+    const open = event.detail.open;
+    form.querySelectorAll('.st-sf-block').forEach(block => {
+      block.classList.toggle('ef-folded', !open);
+      block.querySelector('.ef-section-toggle').setAttribute('aria-expanded', String(open));
+    });
+    rows().forEach(row => setOpen(row, open));
+  });
   const structure = form.querySelector('.st-structure'); if (structure) structure.open = false;
   refresh(); baseline = signature(); refresh();
 })();

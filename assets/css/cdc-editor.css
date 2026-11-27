@@ -92,3 +92,9 @@
   .cdc-sf-level { margin-left:1.5rem; }
   .cdc-sf-card > summary::after { margin-left:auto; }
 }
+
+/* Shared controls keep the same position and dimensions in both stages. */
+.sf-toolbar { display:flex; flex-wrap:wrap; align-items:flex-end; gap:.6rem; margin:0 0 1rem; }
+.sf-sort-control { display:grid; gap:.35rem; margin:0; color:var(--text-secondary); font-size:.85rem; }
+.sf-sort-control select { width:auto; max-width:100%; min-height:2.4rem; }
+.sf-toolbar .btn { width:auto; margin:0; min-height:2.4rem; }

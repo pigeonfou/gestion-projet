@@ -52,11 +52,6 @@ body[data-density="compact"] #formSpecsTech.etudes-fiches { --ef-space:.7rem; }
 .etudes-fiches .ef-needs-info,.ef-save-status.ef-needs-info { color:var(--status-warning-text,var(--text-secondary)); }
 .etudes-fiches :is(button,input,select):focus-visible { outline:2px solid var(--action-link); outline-offset:3px; }
 .etudes-fiches .ef-child { border-left:3px solid var(--border-default)!important; }
-@media(min-width:951px) {
-  .pf-app .ef-workspace { grid-template-columns:minmax(0,1fr)!important; }
-  .ef-workspace .r1b-step-tools { position:static!important; transform:none!important; width:auto; }
-  .ef-workspace .r1b-tools-resize-handle { display:none; }
-}
 @media(max-width:650px) {
   #formSpecsTech.etudes-fiches .st-table .st-row { grid-template-columns:minmax(0,1fr); gap:.7rem; margin-left:calc(var(--ef-depth,0) * .3rem); }
   .etudes-fiches .ef-toggle { flex-wrap:wrap; gap:.6rem; }
@@ -88,7 +83,5 @@ body[data-density="compact"] #formSpecsTech.etudes-fiches { --ef-space:.7rem; }
 
 #studyFunctions { display:flex; flex-direction:column; }
 .etudes-fiches .st-sf-desc { font-size:1.15rem; font-weight:700; }
-.sf-sort-control { display:block; margin:0 0 1rem; color:var(--text-secondary); }
-.sf-sort-control select { width:auto; max-width:100%; }
 
 .r1b-step-tools [hidden] { display:none!important; }

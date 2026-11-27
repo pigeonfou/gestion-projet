@@ -160,7 +160,7 @@
  <iframe title="<?=e($cdcModalTitle)?>" src="about:blank" data-cdc-validation-mode="<?=e($cdcMode)?>"></iframe>
 </dialog>
 <?php endforeach; ?>
-<link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=3')?>">
+<link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=4')?>">
 <script src="<?=url('assets/js/cdc-editor.js?v=5')?>" defer></script>
 
-<script src="<?=url('assets/js/sf-sort.js?v=1')?>" defer></script>
+<script src="<?=url('assets/js/sf-sort.js?v=2')?>" defer></script>

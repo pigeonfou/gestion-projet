@@ -17,6 +17,22 @@ const assert = require('node:assert/strict');
   assert.equal(await page.getByRole('button',{name:"Valider l'étape",exact:true}).count(),0);
   assert.equal(await page.locator('.ef-savebar').count(),0);
   assert.equal(await rows.count(),5);
+  const placement=await page.locator('.r1b-step-workspace').evaluate(el => {
+    const content=el.querySelector('.r1b-step-content').getBoundingClientRect();
+    const tools=el.querySelector('.r1b-step-tools').getBoundingClientRect();
+    return tools.left>=content.right;
+  });
+  assert.equal(placement,true,'Actions remain beside the study');
+  await page.getByRole('button',{name:'Tout déplier',exact:true}).click();
+  assert.equal(await page.locator('.st-row.ef-open').count(),5);
+  await page.getByRole('button',{name:'Tout plier',exact:true}).click();
+  assert.equal(await page.locator('.st-row.ef-open').count(),0);
+  await page.getByRole('button',{name:'Tout déplier',exact:true}).click();
+  // Restore the initial editor state expected by the estimate checks.
+  await page.locator('.ef-toggle').all().then(async toggles => {
+    for (const toggle of toggles) await toggle.click();
+  });
+
   await page.screenshot({path:'/tmp/etudes-initial.png',fullPage:true});
   assert.match(await page.locator('.ef-overview').innerText(),/260,00.*HT.*120,00.*TTC/);
   assert.match(await page.locator('.ef-missing').innerText(),/1 coût.*1 délai/);
@@ -97,6 +113,11 @@ const assert = require('node:assert/strict');
   await page.goto(cdcUrl);
   const cards=page.locator('#sfBody .cdc-sf-card');
   assert.equal(await cards.count(),2);
+  await page.getByRole('button',{name:'Tout déplier',exact:true}).click();
+  assert.equal(await page.locator('#sfBody details[open]').count(),2);
+  await page.getByRole('button',{name:'Tout plier',exact:true}).click();
+  assert.equal(await page.locator('#sfBody details[open]').count(),0);
+
   assert.equal(await page.locator('[data-step="4"]').count(),0);
   assert.match(await cards.first().locator('summary').innerText(),/S.F.1.*Piloter/s);
   await page.locator('#sfAddRow').click();
