@@ -49,7 +49,12 @@ if (empty($validatedSteps) && $progressStep > 1) {
 }
 $currentStep = $progressStep;
 if ($stepGet !== null && $stepGet >= r1bMinStep() && $stepGet <= r1bMaxStep()) {
-    $currentStep = $stepGet;
+    $freeNavigation = getSetting('debug_free_steps','0') === '1';
+    $allowed = $stepGet <= $progressStep;
+    for ($previous=1; $previous<$stepGet; $previous++) {
+        if (!in_array($previous, $validatedSteps, true)) $allowed=false;
+    }
+    $currentStep = ($allowed || $freeNavigation) ? $stepGet : $progressStep;
 }
 $phase = r1bPhaseFromStep($currentStep);
 $steps = r1bSteps();
@@ -228,7 +233,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'decide') {
         $decision = $_POST['decision'] ?? '';
         $motif = trim((string)($_POST['motif'] ?? projectNotesText(projectNotes($db,$id,false,$currentStep))));
-        if (!in_array($decision, r1bAllowedDecisions($currentStep), true) || $currentStep > $progressStep) {
+        if ($currentStep <= 2 || !in_array($decision, r1bAllowedDecisions($currentStep), true) || $currentStep > $progressStep) {
             setFlash('error', 'Décision invalide pour cette étape ou étape non encore atteinte.');
             redirect('projet.php?id=' . $id . '&view=processus&step=' . $progressStep);
         }
@@ -327,7 +332,12 @@ $displayValidatedSteps = $validatedSteps;
 if (($projet['status'] ?? '') === 'termine') $displayValidatedSteps = range(r1bMinStep(), r1bMaxStep());
 $currentStep = $progressStep;
 if ($stepGet !== null && $stepGet >= r1bMinStep() && $stepGet <= r1bMaxStep()) {
-    $currentStep = $stepGet;
+    $freeNavigation = getSetting('debug_free_steps','0') === '1';
+    $allowed = $stepGet <= $progressStep;
+    for ($previous=1; $previous<$stepGet; $previous++) {
+        if (!in_array($previous, $validatedSteps, true)) $allowed=false;
+    }
+    $currentStep = ($allowed || $freeNavigation) ? $stepGet : $progressStep;
 }
 $phase = r1bPhaseFromStep($currentStep);
 
@@ -412,7 +422,7 @@ if ($historyEmbedded) {
     </main><script src="<?= url('assets/js/st-references.js?v=2') ?>"></script>
 <?php if ($view === 'processus' && $currentStep === 2): ?>
 <link rel="stylesheet" href="<?=url('assets/css/etudes-fiches.css?v=1')?>">
-<script src="<?=url('assets/js/etudes-fiches.js?v=1')?>"></script>
+<script src="<?=url('assets/js/etudes-fiches.js?v=2')?>"></script>
 <?php endif; ?>
 <script src="<?=url('assets/js/projectflow-ui.js?v=1')?>" defer></script>
 </body></html>
@@ -693,7 +703,7 @@ function stepClass(int $n, int $displayed, array $validated): string
             require __DIR__.'/includes/views/cdc_editor.php';
             ob_start();
           ?>
-          <button type="submit" form="cdcForm" class="btn btn-primary btn-sm" id="saveCdcDraft"><i class="fas fa-save" aria-hidden="true"></i> Enregistrer CDC</button>
+          <button type="submit" form="cdcForm" class="btn btn-primary btn-sm" id="saveCdcDraft"><i class="fas fa-save" aria-hidden="true"></i> Enregistrer les modifications</button>
           <button type="button" class="btn btn-secondary btn-sm" id="generateCdcPdf"><i class="fas fa-file-pdf" aria-hidden="true"></i> Générer/télécharger le CDC (PDF)</button>
           <button type="button" class="btn btn-secondary btn-sm" id="requestCdcValidation">Préparer une demande</button>
           <button type="button" class="btn btn-secondary btn-sm" id="importCdcReply">Importer la réponse</button>
@@ -731,6 +741,8 @@ function stepClass(int $n, int $displayed, array $validated): string
               <input type="hidden" name="id" value="<?= (int)$id ?>">
               <input type="hidden" name="projet_id" value="<?= (int)$id ?>">
               <div id="st-hierarchy-status" role="status" aria-live="polite"></div>
+              <?php require __DIR__."/includes/views/sf_sort.php"; ?>
+              <div id="studyFunctions">
               <?php foreach ($fonctionsSF as $sf): ?>
                 <?php
                   $sfId = $sf['id'] ?? '';
@@ -747,7 +759,7 @@ function stepClass(int $n, int $displayed, array $validated): string
                       $rows = [['id' => 'S.T.' . $sfNum . '.1', 'description' => '', 'type' => 'Matériel']];
                   }
                 ?>
-                <div class="st-sf-block" data-sf="<?= e($sfId) ?>" data-sf-num="<?= $sfNum ?>">
+                <div class="st-sf-block" data-domain="<?=e($sf['domaine'] ?? '')?>" data-level="<?=e($sf['indicateur'] ?? '')?>" data-sf="<?= e($sfId) ?>" data-sf-num="<?= $sfNum ?>">
                   <div class="st-sf-head">
                     <span class="st-sf-id"><?= e($sfId) ?></span>
                     <span class="st-sf-desc"><?= e($sf['description'] ?: '(sans description)') ?></span>
@@ -805,11 +817,21 @@ function stepClass(int $n, int $displayed, array $validated): string
                   <button type="button" class="btn btn-secondary btn-sm mt-1 btn-st-add"><i class="fas fa-plus"></i> Ajouter une S.T.</button>
                 </div>
               <?php endforeach; ?>
+              </div>
+              <script src="<?=url('assets/js/sf-sort.js?v=1')?>" defer></script>
               <details class="st-structure" open><summary>Structure des S.T.</summary><div id="st-structure-tree"></div></details>
               <?php ob_start(); ?>
               <div class="mt-3">
-                <button type="submit" form="formSpecsTech" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Enregistrer les spécifications techniques</button>
+                <button type="submit" form="formSpecsTech" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Enregistrer les modifications</button>
                 <a class="cdc-modal-link" href="<?= url('cahier_form.php?projet_id=' . $id . '&step=2&return_view=processus&return_step=2') ?>" class="btn btn-secondary btn-sm">Éditer les S.F. (CDC)</a>
+                <button type="button" class="btn btn-secondary" data-study-validation="request">Préparer une demande</button>
+                <button type="button" class="btn btn-secondary" data-study-validation="import">Importer la réponse</button>
+                <dialog class="cdc-validation-dialog" id="studyValidation" aria-label="Validation de l’étape 2">
+                  <header><h2>Validation des études</h2><button type="button" class="btn btn-secondary" data-close-study>Fermer</button></header>
+                  <iframe title="Validation des études" data-validation-url="<?=e(url('cdc_validation.php?projet_id='.$id.'&validation_step=2&embedded=1'))?>"></iframe>
+                </dialog>
+                <script src="<?=url('assets/js/study-validation.js?v=1')?>" defer></script>
+
               </div>
               <?php $stepEditorActions = ob_get_clean(); ?>
             </form>
@@ -1089,7 +1111,7 @@ function stepClass(int $n, int $displayed, array $validated): string
         <h3>Actions et revue</h3>
         <div class="r1b-tools-resize-handle" role="separator" tabindex="0" aria-label="Redimensionner Actions et revue" aria-orientation="vertical" aria-valuemin="240" aria-valuemax="480" aria-valuenow="300" title="Maintenir et tirer pour ajuster la largeur ; flèches gauche/droite au clavier"></div>
         <?= $stepEditorActions ?>
-        <?php require __DIR__ . '/includes/views/project_notes.php'; ?>
+        <?php if ($currentStep > 2) require __DIR__ . '/includes/views/project_notes.php'; ?>
 
         <div class="r1b-actions">
           <?php
@@ -1145,7 +1167,7 @@ function stepClass(int $n, int $displayed, array $validated): string
               <label>Motif de non-conformité <textarea name="motif" class="form-control" required maxlength="5000"></textarea></label>
               <button type="submit" class="btn btn-danger">Non conforme</button>
             </form>
-          <?php elseif ($currentStep > 0 && $currentStep < 9 && $goDecision !== 'NO_GO'): ?>
+          <?php elseif ($currentStep > 2 && $currentStep < 9 && $goDecision !== 'NO_GO'): ?>
             <form method="POST" action="<?= $decideAction ?>" style="display:inline">
               <?= csrfField() ?>
               <input type="hidden" name="id" value="<?= (int)$id ?>">
@@ -1293,7 +1315,7 @@ function stepClass(int $n, int $displayed, array $validated): string
 <script src="<?= url('assets/js/st-hierarchy.js?v=3') ?>"></script>
 <?php if ($view === 'processus' && $currentStep === 2): ?>
 <link rel="stylesheet" href="<?=url('assets/css/etudes-fiches.css?v=1')?>">
-<script src="<?=url('assets/js/etudes-fiches.js?v=1')?>"></script>
+<script src="<?=url('assets/js/etudes-fiches.js?v=2')?>"></script>
 <?php endif; ?>
 <script src="<?=url('assets/js/projectflow-ui.js?v=1')?>" defer></script>
 </body>

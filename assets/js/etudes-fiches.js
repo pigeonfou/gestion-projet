@@ -42,10 +42,8 @@
   save?.parentElement.prepend(dirty);
   save?.parentElement.classList.add('ef-save-actions');
   if (save) {
-    const bar = save.parentElement; bar.classList.add('ef-savebar');
-    form.closest('.r1b-process-main').append(bar);
-    save.textContent = 'Enregistrer';
-    save.setAttribute('aria-label', 'Enregistrer les spécifications techniques');
+    save.textContent = 'Enregistrer les modifications';
+    save.setAttribute('aria-label', 'Enregistrer les modifications');
   }
   const signature = () => JSON.stringify([...new FormData(form)]);
   let baseline;
@@ -77,7 +75,7 @@
   function enhance(row) {
     if (row.querySelector('.ef-card-head')) return;
     const cells = [...row.children];
-    const labels = ['Référence', 'Description et rattachement', 'Type', 'Quantité', 'Coût unitaire et taxe', 'Total calculé', 'Variation / incertitude', 'Délai estimé (jours)', 'Actions'];
+    const labels = ['Référence', 'Solution technique et rattachement', 'Type', 'Quantité', 'Coût unitaire et taxe', 'Total calculé', 'Variation / incertitude', 'Délai estimé (jours)', 'Actions'];
     cells.forEach((cell, index) => {
       cell.classList.add('ef-field', 'ef-field-' + index);
       const title = make('span', 'ef-field-label', labels[index]); cell.prepend(title);
@@ -171,6 +169,7 @@
       const changed = signature() !== baseline;
       setText(dirty, changed ? 'Modifications non enregistrées' : 'Toutes les modifications sont enregistrées');
       dirty.classList.toggle('ef-needs-info', changed);
+      if (save) save.hidden = !changed;
     }
   }
   function schedule() { if (!scheduled) { scheduled = true; queueMicrotask(refresh); } }

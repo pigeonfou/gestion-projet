@@ -45,6 +45,10 @@ def main() -> int:
         "<p>Cordialement</p></body></html>"
     )
 
+    if subject.startswith("Validation des études"):
+        plain_body = plain_body.replace("le cahier des charges", "les études capacités et investissement").replace("CDC Accepté", "Études Acceptées").replace("CDC Refusé", "Études Refusées")
+        html_body = html_body.replace("le cahier des charges", "les études capacités et investissement").replace("CDC Accepté", "Études Acceptées").replace("CDC Refusé", "Études Refusées")
+
     message = MapiMessage.create(subject, plain_body, unicode_strings=True)
     message.body_html = html_body
     message.add_recipient(recipient, display_name=None, recipient_type=RECIPIENT_TYPE_TO)

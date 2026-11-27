@@ -20,4 +20,5 @@ $s['specs_techniques']=parseSpecsTechniquesFromPost([
  'st_variation'=>['Faible','Moyen','','Fort','']
 ]);
 saveSpecs(1,$s);
+$db->exec("UPDATE projets SET current_step=2,validated_steps='[1]' WHERE id=1");
 echo "Fixture étude initialisée sur la base temporaire\n";

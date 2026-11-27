@@ -9,7 +9,7 @@ require_once __DIR__.'/../../includes/cahier_specs.php';
 runSchemaMigrations();$db=getDB();inventorySchema($db);productionSchema($db);cdcValidationEnsureSchema($db);
 $mode=$argv[1]??'state';
 if($mode==='init'){
- foreach(['nextcloud_enabled'=>'1','nextcloud_webdav'=>'http://127.0.0.1:'.(getenv('ATLAS12_WEBDAV_PORT')?:'8092'),'nextcloud_user'=>'fixture','nextcloud_password'=>'fixture-only','nextcloud_root'=>'RECETTE-ATLAS12'] as $k=>$v)setSetting($k,$v);
+ foreach(['debug_free_steps'=>'1','nextcloud_enabled'=>'1','nextcloud_webdav'=>'http://127.0.0.1:'.(getenv('ATLAS12_WEBDAV_PORT')?:'8092'),'nextcloud_user'=>'fixture','nextcloud_password'=>'fixture-only','nextcloud_root'=>'RECETTE-ATLAS12'] as $k=>$v)setSetting($k,$v);
  echo "Configuration WebDAV locale isolée prête\n";exit;
 }
 $p=invOne($db,"SELECT * FROM projets WHERE nom='[RECETTE DEV FICTIVE] ATLAS-12 - Banc technique modulaire'");

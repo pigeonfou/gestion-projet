@@ -26,6 +26,10 @@ function cdcValidationEnsureSchema(PDO $db): void {
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         FOREIGN KEY (projet_id) REFERENCES projets(id) ON DELETE CASCADE
     )");
+    $columns=$db->query('PRAGMA table_info(cdc_validations)')->fetchAll(PDO::FETCH_COLUMN,1);
+    if (!in_array('validation_step',$columns,true)) {
+        $db->exec('ALTER TABLE cdc_validations ADD COLUMN validation_step INTEGER NOT NULL DEFAULT 1');
+    }
 }
 
 function cdcValidationNextcloudPath(int $projectId, string $filename): string {
@@ -268,4 +272,56 @@ function cdcValidationSafeZip(string $zipPath, array $files): void {
     if ($zip->open($zipPath,ZipArchive::CREATE|ZipArchive::OVERWRITE)!==true) throw new RuntimeException('L’archive ZIP de validation n’a pas pu être créée.');
     foreach ($files as $name=>$content) if (!$zip->addFromString($name,$content)) { $zip->close(); throw new RuntimeException('Un fichier n’a pas pu être ajouté à l’archive de validation.'); }
     if (!$zip->close()) throw new RuntimeException('L’archive ZIP de validation n’a pas pu être finalisée.');
+}
+
+/** Données et intitulé propres à chaque cycle de validation. */
+function cdcValidationScope(array $specs, int $step): array {
+    unset($specs['composants_st']);
+    if ($step === 1) { unset($specs['specs_techniques']); return $specs; }
+    $specs['_validation_step'] = 2;
+    return $specs;
+}
+
+/** Archive la réponse et applique la décision dans une seule transaction. */
+function cdcValidationApplyReply(PDO $db, array $validation, array $result, array $reply, bool $current): void {
+    $db->beginTransaction();
+    try {
+        $q=$db->prepare("UPDATE cdc_validations SET status=?,decision=?,comment=?,validator_name=?,validator_email=?,validated_at=?,response_format=?,response_remote_path=?,archive_remote_path=? WHERE id=? AND status='pending'");
+        $q->execute([$result['decision'],$result['decision'],$result['comment'],$reply['sender'],$reply['email'],$reply['date'],$reply['format'],$reply['archive'],$reply['archive'],$validation['id']]);
+        if ($q->rowCount() !== 1) throw new RuntimeException('Cette réponse a déjà été importée.');
+        $step=(int)($validation['validation_step']??1);
+        $q=$db->prepare('SELECT c.id,p.nom FROM cahiers c JOIN projets p ON p.id=c.projet_id WHERE c.projet_id=?');
+        $q->execute([$validation['projet_id']]);$source=$q->fetch();
+        if ($source) {
+            $fresh=cdcValidationScope(loadSpecs((int)$source['id']),$step);
+            $current=$current && hash_equals($validation['cdc_hash'],cdcGeneratedPdfHash((int)$validation['projet_id'],$source['nom'],$fresh,loadJalons((int)$source['id'])));
+        } else $current=false;
+        $q=$db->prepare('SELECT current_step,validated_steps FROM projets WHERE id=?');
+        $q->execute([$validation['projet_id']]);$project=$q->fetch();
+        $validated=json_decode($project['validated_steps']??'[]',true) ?: [];
+        if (!$validated && (int)$project['current_step']>1) $validated=range(1,(int)$project['current_step']-1);
+        $eligible=$current;
+        for($previous=1;$previous<$step;$previous++) if(!in_array($previous,$validated,true)) $eligible=false;
+        $accepted=$result['decision']==='accepté';
+        $label=$step===1?'CDC':'Études';
+        $motif=$label.' '.($accepted?'Accepté':'Refusé').' · '.$validation['reference']."\n".$reply['sender'].' <'.$reply['email'].">\n".$result['comment'];
+        if (!$eligible) $motif.="\nRéponse archivée sans changement d’avancement : version remplacée ou prérequis manquant.";
+        $db->prepare('INSERT INTO projet_decisions(projet_id,etape,decision,motif,utilisateur_id) VALUES(?,?,?,?,?)')
+            ->execute([$validation['projet_id'],$step,$accepted?'DONE':'REFUSE',$motif,$reply['user']]);
+        if ($eligible) {
+            if ($accepted) {
+                $validated[]=$step;$validated=array_values(array_unique($validated));sort($validated);
+                $next=max((int)$project['current_step'],$step+1);
+            } else {
+                $validated=array_values(array_filter($validated,static fn($n)=>$n<$step));
+                $next=$step;
+            }
+            $db->prepare('UPDATE projets SET validated_steps=?, current_step=? WHERE id=?')
+                ->execute([json_encode($validated),$next,$validation['projet_id']]);
+        }
+        $db->commit();
+    } catch(Throwable $e) {
+        $db->rollBack();
+        throw $e;
+    }
 }

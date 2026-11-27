@@ -101,6 +101,15 @@ function generateCahierText(array $s, string $projetNom, array $jalons = []): st
         }
     }
 
+    if (($s['_validation_step'] ?? 1) === 2) {
+        $lines[] = "\nÉTUDES CAPACITÉS & INVESTISSEMENT";
+        foreach ($s['specs_techniques'] ?? [] as $st) {
+            $lines[] = ($st['id']??'').' — '.($st['description']??'');
+            foreach ($st as $key=>$value) {
+                if (is_scalar($value) && !in_array($key,['uid','parent_uid','id','description'],true)) $lines[] = "  $key : $value";
+            }
+        }
+    }
     $lines[] = "\n3. PLANNING ET LIVRABLES";
     $lines[] = "Délais :\n" . ($s['delais'] ?: '—');
     $lines[] = "Livrables :\n" . ($s['livrables_attendus'] ?: '—');

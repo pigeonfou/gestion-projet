@@ -3,7 +3,7 @@
     <button type="button" class="step active" data-step="1"><span>1</span> Contexte</button>
     <button type="button" class="step" data-step="2"><span>2</span> Spécifications</button>
     <button type="button" class="step" data-step="3"><span>3</span> Planning</button>
-    <button type="button" class="step" data-step="4"><span>4</span> Historique des validations</button>
+
 </div>
 <div class="cdc-progress"><div class="cdc-progress-bar" id="cdcProgress" style="width:33%"></div></div>
 
@@ -48,6 +48,7 @@
             <div class="card-body">
                 <p class="text-muted text-sm mb-2">Ajoutez les fonctions attendues. L’ID est généré automatiquement (S.F.1, S.F.2…).</p>
                 <?php $cdcDomains = cdcDomains($s); ?>
+                <?php require __DIR__."/sf_sort.php"; ?>
                 <div id="sfNewDomains"></div>
                 <div class="cdc-sf-list" id="sfBody">
                     <?php foreach ($s['fonctions'] ?? [] as $fi => $f): ?>
@@ -117,19 +118,9 @@
         </div>
     </div>
 
-    <div class="cdc-step-panel" data-panel="4">
-      <div id="cdcValidationHistory"><?php
-        require_once __DIR__.'/../cdc_validation.php';
-        cdcValidationEnsureSchema($db);
-        $cdcHistoryQuery=$db->prepare('SELECT * FROM cdc_validations WHERE projet_id=? ORDER BY id DESC');
-        $cdcHistoryQuery->execute([$projet_id]);$cdcHistory=$cdcHistoryQuery->fetchAll();
-        $cdcHistoryProject=$projet_id;
-        require __DIR__.'/cdc_validation_history.php';
-      ?></div>
-    </div>
     <?php if (empty($cdcInline)): ?>
     <div class="cdc-form-actions">
-      <button type="submit" class="btn btn-primary" id="saveCdcDraft">Enregistrer CDC</button>
+      <button type="submit" class="btn btn-primary" id="saveCdcDraft">Enregistrer les modifications</button>
       <button type="button" class="btn btn-secondary" id="generateCdcPdf">Générer/télécharger le CDC (PDF)</button>
       <button type="button" class="btn btn-secondary" id="requestCdcValidation">Préparer une demande</button>
       <button type="button" class="btn btn-secondary" id="importCdcReply">Importer la réponse</button>
@@ -170,4 +161,6 @@
 </dialog>
 <?php endforeach; ?>
 <link rel="stylesheet" href="<?=url('assets/css/cdc-editor.css?v=3')?>">
-<script src="<?=url('assets/js/cdc-editor.js?v=4')?>" defer></script>
+<script src="<?=url('assets/js/cdc-editor.js?v=5')?>" defer></script>
+
+<script src="<?=url('assets/js/sf-sort.js?v=1')?>" defer></script>

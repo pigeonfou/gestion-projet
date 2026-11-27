@@ -6,7 +6,7 @@ require_once __DIR__ . '/schema.php';
  */
 function r1bSteps(): array {
     return [
-        1 => ['key' => 'besoin',         'title' => 'Mise en forme du besoin',           'phase' => 'cahier'],
+        1 => ['key' => 'besoin',         'title' => 'Cahier des charge',           'phase' => 'cahier'],
         2 => ['key' => 'etudes',         'title' => 'Études capacités & investissement', 'phase' => 'capacite'],
         3 => ['key' => 'go_nogo',        'title' => 'GO / NO GO',                        'phase' => 'go_nogo'],
         4 => ['key' => 'composants',     'title' => 'Recherche composants & matériels',  'phase' => 'composants'],

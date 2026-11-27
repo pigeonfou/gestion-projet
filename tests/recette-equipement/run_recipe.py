@@ -50,7 +50,15 @@ def decide(step,decision):
  post(project+f'&step={step}',{'action':'decide','id':pid,'decision':decision,'motif':'RECETTE FICTIVE AUTOMATISEE : validation documentaire du scénario; aucun accord réel.'})
  expected=step+1
  check(state()['project']['current_step']==expected,f'Contrôleur décision R1b : étape {step} -> {expected} ({decision})')
-decide(1,'DONE');decide(2,'DONE');decide(3,'GO')
+check(state()['project']['current_step']==2,'CDC accepté ouvre automatiquement l’étape 2')
+r=post('/cdc_validation.php?validation_step=2',{'projet_id':pid,'action':'start','recipient':'validation-recette@example.invalid'})
+(out/'demande_etudes.msg').write_bytes(r.content)
+study=state()['validations'][-1]
+check(study['validation_step']==2,'Cycle études distinct du cycle CDC')
+subprocess.run([sys.executable,str(root/'tests/recette-equipement/mail_reply.py'),study['reference'],study['pdf_path'],str(out/'reponse_etudes.msg')],check=True)
+post('/cdc_validation.php?validation_step=2',{'projet_id':pid,'action':'import','validation_id':study['id']},files={'reply_file':('reponse_etudes.msg',(out/'reponse_etudes.msg').read_bytes(),'application/vnd.ms-outlook')})
+check(state()['project']['current_step']==3,'Études acceptées ouvrent automatiquement le GO / NO GO')
+decide(3,'GO')
 inv=get('/inventory_api.php').json()
 def command(action,**kw):
  global inv

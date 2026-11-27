@@ -5,15 +5,11 @@
  const status=document.getElementById('cdcSaveStatus');
  let dirty=false,busy=false,pendingAction='generate';
  function show(n){
-  n=Number.isInteger(n)?Math.max(1,Math.min(4,n)):1;
+  n=Number.isInteger(n)?Math.max(1,Math.min(3,n)):1;
   panels.forEach(p=>{const active=Number(p.dataset.panel)===n;p.classList.toggle('active',active);p.setAttribute('role','tabpanel');p.id='cdcPanel'+p.dataset.panel;p.setAttribute('aria-labelledby','cdcTab'+p.dataset.panel);});
   tabs.forEach(t=>{const active=Number(t.dataset.step)===n;t.classList.toggle('active',active);t.id='cdcTab'+t.dataset.step;t.setAttribute('role','tab');t.setAttribute('aria-controls','cdcPanel'+t.dataset.step);t.setAttribute('aria-selected',String(active));t.tabIndex=active?0:-1;});
-  document.getElementById('cdcProgress').style.width=(n/4*100)+'%';
-  if(n===4)refreshHistory();
- }
- async function refreshHistory(){
-  const endpoint=new URL(form.dataset.validationUrl,location.href);endpoint.searchParams.set('mode','history');endpoint.searchParams.set('fragment','1');
-  try{const r=await fetch(endpoint,{credentials:'same-origin'});if(r.ok&&r.headers.get('Content-Type')?.includes('text/html'))document.getElementById('cdcValidationHistory').innerHTML=await r.text();}catch{}
+  document.getElementById('cdcProgress').style.width=(n/3*100)+'%';
+
  }
  tabs.forEach((tab,index)=>{
   tab.addEventListener('click',()=>show(Number(tab.dataset.step)));
@@ -37,8 +33,8 @@
   dialog.style.height=Math.max(180,Math.min(window.innerHeight-32,event.data.height+header+4))+'px';
  });
  document.querySelectorAll('[data-close-cdc-validation]').forEach(b=>b.addEventListener('click',()=>b.closest('dialog').close()));
- document.querySelectorAll('.cdc-validation-dialog').forEach(d=>d.addEventListener('close',refreshHistory));
- window.addEventListener('message',e=>{const d=document.getElementById('cdcValidation-import');if(e.origin===location.origin&&e.source===d.querySelector('iframe').contentWindow&&e.data?.type==='cdc-response-imported'){d.close();status.textContent='Réponse importée et archivée.';refreshHistory();}});
+
+ window.addEventListener('message',e=>{const d=document.getElementById('cdcValidation-import');if(e.origin===location.origin&&e.source===d.querySelector('iframe').contentWindow&&e.data?.type==='cdc-response-imported'){d.close();location.reload();}});
  async function persist(action){
   if(busy)return;
   if(action!=='save'&&!form.reportValidity())return;

@@ -41,3 +41,12 @@ $labels=['DONE'=>'Étape validée','REFUSE'=>'Refus','GO'=>'GO','NO_GO'=>'NO GO'
   </div>
 </section>
 <script src="<?=url('assets/js/live-filters.js?v=2')?>" defer></script>
+
+<?php
+require_once __DIR__.'/../cdc_validation.php';
+cdcValidationEnsureSchema($db);
+$q=$db->prepare('SELECT * FROM cdc_validations WHERE projet_id=? AND (?=0 OR validation_step=?) ORDER BY id DESC');
+$q->execute([$id,$filters['h_step'],$filters['h_step']]);
+$cdcHistory=$q->fetchAll();$cdcHistoryProject=$id;
+require __DIR__.'/cdc_validation_history.php';
+?>

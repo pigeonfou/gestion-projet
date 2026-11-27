@@ -85,3 +85,10 @@ body[data-density="compact"] #formSpecsTech.etudes-fiches { --ef-space:.7rem; }
   .pf-app .r1b-layout:has(.etudes-fiches) :is(.r1b-sidebar-title,.r1b-sidebar-foot,.r1b-context-meta) { display:none; }
 }
 .etudes-fiches #st-structure-tree summary { white-space:normal; overflow-wrap:anywhere; }
+
+#studyFunctions { display:flex; flex-direction:column; }
+.etudes-fiches .st-sf-desc { font-size:1.15rem; font-weight:700; }
+.sf-sort-control { display:block; margin:0 0 1rem; color:var(--text-secondary); }
+.sf-sort-control select { width:auto; max-width:100%; }
+
+.r1b-step-tools [hidden] { display:none!important; }

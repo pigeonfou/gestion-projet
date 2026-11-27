@@ -9,6 +9,9 @@ require_once __DIR__.'/includes/r1b_steps.php';
 requerirConnexion();
 $db=getDB();
 $pid=(int)($_GET['projet_id']??$_POST['projet_id']??0);
+$validationStep=(int)($_GET['validation_step']??$_POST['validation_step']??1);
+if(!in_array($validationStep,[1,2],true)) $validationStep=1;
+$validationLabel=$validationStep===1?'CDC':'Études';
 $cdcEmbedded=(($_GET['embedded']??$_POST['embedded']??'')==='1');
 if($pid<=0) redirect('projets.php');
 requerirAccesProjet($pid);
@@ -18,6 +21,7 @@ if(!$project){setFlash('error','Projet introuvable.');redirect('projets.php');}
 $q=$db->prepare('SELECT id FROM cahiers WHERE projet_id=?');$q->execute([$pid]);$cahierId=(int)$q->fetchColumn();
 if(!$cahierId){setFlash('error','Enregistrez le cahier des charges avant de demander sa validation.');redirect('cahier_form.php?projet_id='.$pid);}
 $specs=loadSpecs($cahierId);$milestones=loadJalons($cahierId);
+$specs=cdcValidationScope($specs,$validationStep);
 $currentHash=cdcGeneratedPdfHash($pid,(string)$project['nom'],$specs,$milestones);
 $error='';$prepared=null;
 $cdcMode=(string)($_GET['mode']??'overview');
@@ -28,13 +32,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     $action=(string)($_POST['action']??'');
     try{
         if($action==='start'){
+            if ($validationStep===2 && empty($specs['specs_techniques'])) throw new RuntimeException('Enregistrez les études avant de demander leur validation.');
             $recipient=trim((string)($_POST['recipient']??''));
             if(!filter_var($recipient,FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Saisissez une adresse de courriel destinataire valide.');
             if(trim((string)($specs['objectifs']??''))==='') throw new RuntimeException('Les objectifs et le contexte doivent être renseignés avant une demande de validation.');
             $nc=new NextcloudClient();
             if(!$nc->isConfigured()) throw new RuntimeException('Nextcloud n’est pas configuré. La demande ne peut pas être préparée car le CDC doit rester dans les fichiers du projet.');
-            $q=$db->prepare("SELECT * FROM cdc_validations WHERE projet_id=? AND cdc_hash=? ORDER BY id DESC LIMIT 1");
-            $q->execute([$pid,$currentHash]);$prepared=$q->fetch() ?: null;
+            $q=$db->prepare("SELECT * FROM cdc_validations WHERE projet_id=? AND cdc_hash=? AND validation_step=? ORDER BY id DESC LIMIT 1");
+            $q->execute([$pid,$currentHash,$validationStep]);$prepared=$q->fetch() ?: null;
             if($prepared && $prepared['status']==='refusé') $prepared=null;
             if($prepared && $prepared['status']!=='pending') throw new RuntimeException('Cette validation est déjà clôturée. Modifiez le CDC ou traitez un refus pour ouvrir un nouveau cycle.');
             if($prepared){
@@ -52,8 +57,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 $up=$nc->upload($pdfRemote,$generated['path']);
                 if(!$up['ok']) throw new RuntimeException('Le PDF archivé dans le projet n’a pas pu être envoyé sur Nextcloud : '.$up['message']);
                 cdcValidationRegisterDocument($db,$pid,'validation_cdc',$pdfName,$pdfRemote,'application/pdf',(int)filesize($generated['path']),(int)utilisateurCourant()['id']);
-                $db->prepare("INSERT INTO cdc_validations(projet_id,reference,cdc_hash,pdf_hash,pdf_path,pdf_remote_path,recipient,status,created_by) VALUES(?,?,?,?,?,?,?,'pending',?)")
-                    ->execute([$pid,$reference,$currentHash,$generated['hash'],$generated['path'],$pdfRemote,$recipient,(int)utilisateurCourant()['id']]);
+                $db->prepare("INSERT INTO cdc_validations(projet_id,reference,cdc_hash,pdf_hash,pdf_path,pdf_remote_path,recipient,status,created_by,validation_step) VALUES(?,?,?,?,?,?,?,'pending',?,?)")
+                    ->execute([$pid,$reference,$currentHash,$generated['hash'],$generated['path'],$pdfRemote,$recipient,(int)utilisateurCourant()['id'],$validationStep]);
                 $id=(int)$db->lastInsertId();
                 $q=$db->prepare('SELECT * FROM cdc_validations WHERE id=?');$q->execute([$id]);$prepared=$q->fetch();
             }else{
@@ -63,7 +68,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if($prepared['status']!=='pending') throw new RuntimeException('Cette validation est déjà clôturée. Un nouveau cycle peut être ouvert depuis le CDC après modification ou refus.');
             $msgPath=cdcValidationBuildMsg(
                 $recipient,
-                cdcValidationSubject((string)$project['nom'],(string)$prepared['reference']),
+                ($validationStep===2?'Validation des études — ':'').cdcValidationSubject((string)$project['nom'],(string)$prepared['reference']),
                 (string)$project['nom'],
                 (string)$prepared['reference'],
                 (string)$generated['path'],
@@ -80,7 +85,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             exit;
         }elseif($action==='import'){
             $validationId=(int)($_POST['validation_id']??0);
-            $q=$db->prepare("SELECT * FROM cdc_validations WHERE id=? AND projet_id=? AND status='pending'");$q->execute([$validationId,$pid]);$validation=$q->fetch();
+            $q=$db->prepare("SELECT * FROM cdc_validations WHERE id=? AND projet_id=? AND validation_step=? AND status='pending'");$q->execute([$validationId,$pid,$validationStep]);$validation=$q->fetch();
             if(!$validation) throw new RuntimeException('Aucune demande de validation en attente ne correspond à cette réponse.');
             if(empty($_FILES['reply_file'])||($_FILES['reply_file']['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK) throw new RuntimeException('Choisissez le courriel exporté depuis Outlook au format EML ou MSG.');
             $file=$_FILES['reply_file'];
@@ -93,6 +98,8 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if(stripos($parsed['subject'].' '.$parsed['body'],(string)$validation['reference'])===false) throw new RuntimeException('La référence '.$validation['reference'].' est absente du courriel. Importez la réponse à cette demande de validation.');
             $replyText=preg_replace('/^\s*>.*(?:\n|$)/m','',$parsed['body'])??$parsed['body'];
             $replyText=preg_split('/\n\s*(?:-{2,}\s*(?:Original Message|Message d’origine)|Le .{3,120} a écrit\s*:|From:\s|De\s*:\s)/iu',$replyText,2)[0]??$replyText;
+            if ($validationStep===2) $replyText=preg_replace('/Études (Acceptées|Refusées)/ui', 'CDC $1', $replyText);
+            $replyText=str_replace(['CDC Acceptées','CDC Refusées'],['CDC Accepté','CDC Refusé'],$replyText);
             $result=cdcValidationParseDecision($replyText);
             $sender=trim((string)$parsed['sender_name']);
             $senderEmail=trim((string)$parsed['sender_email']);
@@ -114,10 +121,15 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 if(!$up['ok']) throw new RuntimeException('L’archive de validation n’a pas été enregistrée dans Nextcloud : '.$up['message']);
                 cdcValidationRegisterDocument($db,$pid,'validation_cdc',$zipName,$zipRemote,'application/zip',(int)filesize($zipPath),(int)utilisateurCourant()['id']);
             }finally{if(is_file($zipPath))@unlink($zipPath);}
-            $db->prepare("UPDATE cdc_validations SET status=?,decision=?,comment=?,validator_name=?,validator_email=?,validated_at=?,response_format=?,response_remote_path=?,archive_remote_path=? WHERE id=? AND status='pending'")
-                ->execute([$result['decision'],$result['decision'],$result['comment'],$displaySender,$senderEmail,$validatedAt,$ext,$zipRemote,$zipRemote,$validationId]);
+            // Reload the source after upload so a concurrent edit cannot approve old content.
+            $fresh=cdcValidationScope(loadSpecs($cahierId),$validationStep);
+            $freshHash=cdcGeneratedPdfHash($pid,(string)$project['nom'],$fresh,loadJalons($cahierId));
+            cdcValidationApplyReply($db,$validation,$result,[
+                'sender'=>$displaySender,'email'=>$senderEmail,'date'=>$validatedAt,'format'=>$ext,
+                'archive'=>$zipRemote,'user'=>(int)utilisateurCourant()['id']
+            ],hash_equals((string)$validation['cdc_hash'],$freshHash));
             setFlash('success','Réponse importée : CDC '.($result['decision']==='accepté'?'accepté':'refusé').'. Le message original et les informations extraites sont archivés dans les fichiers du projet.');
-            redirect('cdc_validation.php?projet_id='.$pid.'&mode=import&complete=1'.($cdcEmbedded?'&embedded=1':''));
+            redirect('cdc_validation.php?projet_id='.$pid.'&validation_step='.$validationStep.'&mode=import&complete=1'.($cdcEmbedded?'&embedded=1':''));
         }else throw new RuntimeException('Action de validation inconnue.');
     }catch(Throwable $e){
         error_log('OddWorks CDC validation project '.$pid.': '.get_class($e).' '.$e->getMessage());
@@ -125,7 +137,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     }
 }
 
-$q=$db->prepare('SELECT * FROM cdc_validations WHERE projet_id=? ORDER BY id DESC');$q->execute([$pid]);$history=$q->fetchAll();
+$q=$db->prepare('SELECT * FROM cdc_validations WHERE projet_id=? AND validation_step=? ORDER BY id DESC');$q->execute([$pid,$validationStep]);$history=$q->fetchAll();
 $latestPending=null;foreach($history as $row){if($row['status']==='pending'){$latestPending=$row;break;}}
 
 $cdcHistory=$history;$cdcHistoryProject=$pid;
@@ -137,7 +149,7 @@ $pageTitle='Validation du CDC — '.(string)$project['nom'];
 require __DIR__.'/includes/header.php';
 ?>
 <?php if($cdcEmbedded):?><style>.cdc-embedded .header,.cdc-embedded .footer{display:none!important}.cdc-embedded{display:block;min-height:0;height:auto}.cdc-embedded .main-content{display:block;flex:none;min-height:0;width:100%;max-width:none;margin:0;padding:1rem}.cdc-embedded .card.card-body{margin:0!important;padding:0;border:0;box-shadow:none;background:transparent}.cdc-embedded .card-body>h2{display:none}.cdc-embedded .form-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch!important}.cdc-embedded .form-group{min-width:0!important;margin-bottom:0}.cdc-embedded .form-control{width:100%;box-sizing:border-box}.cdc-embedded form .btn{justify-self:end;max-width:100%;white-space:normal}.cdc-embedded .card-body>p{margin:0 0 1rem;line-height:1.6}.cdc-embedded form:not(.form-row){display:grid;gap:1rem}.cdc-embedded input[type=file]{max-width:100%}</style><?php endif;?>
-<?php if(!$cdcEmbedded):?><div class="page-header"><h1>Validation du cahier des charges</h1><a class="btn btn-secondary" href="<?=url('projet.php?id='.$pid.'&view=processus&step=1&onglet=4')?>">Retour au projet</a></div><?php endif;?>
+<?php if(!$cdcEmbedded):?><div class="page-header"><h1>Validation du cahier des charges</h1><a class="btn btn-secondary" href="<?=url('projet.php?id='.$pid.'&view=processus&step='.$validationStep)?>">Retour au projet</a></div><?php endif;?>
 <?php if($error!==''):?><div class="alert alert-error" role="alert"><?=e($error)?></div><?php endif;?>
 <?php if($cdcMode==='overview'): ?>
  <div class="pf-links"><button type="button" class="btn btn-primary" data-open-validation="validationRequest">Préparer une demande</button><button type="button" class="btn btn-secondary" data-open-validation="validationImport">Importer la réponse</button></div>
@@ -145,7 +157,7 @@ require __DIR__.'/includes/header.php';
 <?php if($cdcMode==='overview'):?><dialog id="validationRequest" class="cdc-popup" aria-label="Préparer une demande"><button type="button" class="btn btn-secondary" data-close-validation>Fermer</button><?php endif;?>
 <?php if(in_array($cdcMode,['overview','request'],true)):?>
 <section class="card card-body" style="margin-bottom:1rem">
- <h2>Préparer une demande</h2>
+ <h2>Préparer une demande — <?=e($validationLabel)?></h2>
  <div class="cdc-dialog-intro">
   <p class="cdc-dialog-lead">Soumettez le cahier des charges à votre interlocuteur pour validation.</p>
   <ol class="cdc-dialog-steps">
@@ -155,7 +167,7 @@ require __DIR__.'/includes/header.php';
   <p class="cdc-dialog-tip"><i class="fas fa-info-circle" aria-hidden="true"></i> Besoin de recommencer ? Tant que le CDC est inchangé et la validation en attente, OddWorks reprend la même demande et son archive.</p>
  </div>
  <form method="post" class="form-row" style="align-items:end;gap:1rem"><?=csrfField()?>
-  <input type="hidden" name="projet_id" value="<?=$pid?>"><input type="hidden" name="action" value="start"><input type="hidden" name="embedded" value="<?=$cdcEmbedded?'1':'0'?>">
+  <input type="hidden" name="validation_step" value="<?=$validationStep?>"><input type="hidden" name="projet_id" value="<?=$pid?>"><input type="hidden" name="action" value="start"><input type="hidden" name="embedded" value="<?=$cdcEmbedded?'1':'0'?>">
   <div class="form-group" style="flex:1;min-width:260px"><label for="recipient">Adresse e-mail du destinataire</label><input class="form-control" id="recipient" type="email" name="recipient" required value="<?=e((string)($prepared['recipient']??($latestPending['recipient']??'francois.couraud@procomm-mmc.com')))?>"></div>
   <button type="submit" class="btn btn-primary"><i class="fas fa-envelope"></i> Créer le brouillon Outlook (.msg)</button>
  </form>
@@ -178,7 +190,7 @@ require __DIR__.'/includes/header.php';
   <p class="cdc-dialog-tip"><i class="fas fa-archive" aria-hidden="true"></i> OddWorks relève la décision, le commentaire, la date et l’expéditeur, puis archive le message original avec ces informations dans les fichiers du projet.</p>
  </div>
  <form method="post" enctype="multipart/form-data"><?=csrfField()?>
-  <input type="hidden" name="projet_id" value="<?=$pid?>"><input type="hidden" name="action" value="import"><input type="hidden" name="validation_id" value="<?=(int)$latestPending['id']?>"><input type="hidden" name="embedded" value="<?=$cdcEmbedded?'1':'0'?>">
+  <input type="hidden" name="validation_step" value="<?=$validationStep?>"><input type="hidden" name="projet_id" value="<?=$pid?>"><input type="hidden" name="action" value="import"><input type="hidden" name="validation_id" value="<?=(int)$latestPending['id']?>"><input type="hidden" name="embedded" value="<?=$cdcEmbedded?'1':'0'?>">
   <div class="form-group"><label for="replyFile">Fichier de réponse Outlook</label><input class="form-control" id="replyFile" aria-describedby="cdcReplyHelp" type="file" name="reply_file" accept=".eml,.msg,message/rfc822,application/vnd.ms-outlook" required><p id="cdcReplyHelp" class="cdc-dialog-help">Formats acceptés : .eml et .msg · Taille maximale : 30 Mo.</p></div>
   <button class="btn btn-primary" type="submit"><i class="fas fa-file-import"></i> Importer et archiver la réponse</button>
  </form>

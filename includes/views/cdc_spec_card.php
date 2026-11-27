@@ -24,9 +24,9 @@ $levels = ['Obligatoire' => 'Impératif', 'Facultative' => 'Facultative', 'Optio
                 <option value="<?=e($value)?>" <?=$level === $value ? 'selected' : ''?>><?=e($label)?></option>
             <?php endforeach; ?>
         </select></label>
-        <label class="cdc-sf-wide">Exigence<textarea name="sf_description[]" class="form-control" rows="2"><?=e($f['description'] ?? '')?></textarea></label>
+        <label>Exigence<textarea name="sf_description[]" class="form-control" rows="2"><?=e($f['description'] ?? '')?></textarea></label>
         <label>Détail / critères<textarea name="sf_criteres[]" class="form-control" rows="3"><?=e($f['criteres'] ?? '')?></textarea></label>
-        <label>À préciser / notes<textarea name="sf_notes[]" class="form-control" rows="3"><?=e($f['notes'] ?? '')?></textarea></label>
+        <label class="cdc-sf-wide">À préciser / notes<textarea name="sf_notes[]" class="form-control" rows="3"><?=e($f['notes'] ?? '')?></textarea></label>
         <button type="button" class="btn btn-secondary btn-sm btn-sf-del cdc-sf-remove">Supprimer cette exigence</button>
     </div>
 </details>
