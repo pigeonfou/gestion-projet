@@ -75,7 +75,8 @@
   function enhance(row) {
     if (row.querySelector('.ef-card-head')) return;
     const cells = [...row.children];
-    const labels = ['Référence', 'Solution technique et rattachement', 'Type', 'Quantité', 'Coût unitaire et taxe', 'Total calculé', 'Variation / incertitude', 'Délai estimé (jours)', 'Actions'];
+    const sfLabel = row.closest('.st-sf-block').querySelector('.st-sf-desc').textContent.trim();
+    const labels = ['Référence', sfLabel, 'Type', 'Quantité', 'Coût unitaire et taxe', 'Total calculé', 'Variation / incertitude', 'Délai estimé (jours)', 'Actions'];
     cells.forEach((cell, index) => {
       cell.classList.add('ef-field', 'ef-field-' + index);
       const title = make('span', 'ef-field-label', labels[index]); cell.prepend(title);

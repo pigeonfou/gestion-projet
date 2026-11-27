@@ -50,11 +50,7 @@ if (empty($validatedSteps) && $progressStep > 1) {
 $currentStep = $progressStep;
 if ($stepGet !== null && $stepGet >= r1bMinStep() && $stepGet <= r1bMaxStep()) {
     $freeNavigation = getSetting('debug_free_steps','0') === '1';
-    $allowed = $stepGet <= $progressStep;
-    for ($previous=1; $previous<$stepGet; $previous++) {
-        if (!in_array($previous, $validatedSteps, true)) $allowed=false;
-    }
-    $currentStep = ($allowed || $freeNavigation) ? $stepGet : $progressStep;
+    $currentStep = r1bCanOpenStep($stepGet,$progressStep,$validatedSteps,$freeNavigation) ? $stepGet : $progressStep;
 }
 $phase = r1bPhaseFromStep($currentStep);
 $steps = r1bSteps();
@@ -333,11 +329,7 @@ if (($projet['status'] ?? '') === 'termine') $displayValidatedSteps = range(r1bM
 $currentStep = $progressStep;
 if ($stepGet !== null && $stepGet >= r1bMinStep() && $stepGet <= r1bMaxStep()) {
     $freeNavigation = getSetting('debug_free_steps','0') === '1';
-    $allowed = $stepGet <= $progressStep;
-    for ($previous=1; $previous<$stepGet; $previous++) {
-        if (!in_array($previous, $validatedSteps, true)) $allowed=false;
-    }
-    $currentStep = ($allowed || $freeNavigation) ? $stepGet : $progressStep;
+    $currentStep = r1bCanOpenStep($stepGet,$progressStep,$validatedSteps,$freeNavigation) ? $stepGet : $progressStep;
 }
 $phase = r1bPhaseFromStep($currentStep);
 

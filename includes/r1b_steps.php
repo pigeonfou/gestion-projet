@@ -49,3 +49,14 @@ function r1bPhaseFromStep(int $step): string {
 function ensureProjectProcessColumns(): void {
     runSchemaMigrations();
 }
+
+/** Le debug ouvre uniquement la consultation, sans modifier l’état métier. */
+function r1bCanOpenStep(int $step, int $progress, array $validated, bool $debug): bool {
+    if ($step < 1 || $step > r1bMaxStep()) return false;
+    if ($debug) return true;
+    if ($step > $progress) return false;
+    for ($previous=1; $previous<$step; $previous++) {
+        if (!in_array($previous,$validated,true)) return false;
+    }
+    return true;
+}
