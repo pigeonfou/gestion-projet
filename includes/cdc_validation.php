@@ -315,6 +315,7 @@ function cdcValidationApplyReply(PDO $db, array $validation, array $result, arra
             } else {
                 $validated=array_values(array_filter($validated,static fn($n)=>$n<$step));
                 $next=$step;
+                $db->prepare("UPDATE projets SET status='actif' WHERE id=?")->execute([$validation['projet_id']]);
             }
             $db->prepare('UPDATE projets SET validated_steps=?, current_step=? WHERE id=?')
                 ->execute([json_encode($validated),$next,$validation['projet_id']]);

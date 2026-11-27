@@ -31,6 +31,14 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
     csrfRequire();
     $action=(string)($_POST['action']??'');
     try{
+        if ($validationStep===2 && in_array($action,['start','import'],true)) {
+            $q=$db->prepare('SELECT current_step,validated_steps FROM projets WHERE id=?');
+            $q->execute([$pid]);$state=$q->fetch();
+            $validated=json_decode($state['validated_steps']??'[]',true) ?: [];
+            if ((int)$state['current_step']<2 || ($validated && !in_array(1,$validated,true))) {
+                throw new RuntimeException('L’acceptation du CDC est nécessaire avant la validation des études.');
+            }
+        }
         if($action==='start'){
             if ($validationStep===2 && empty($specs['specs_techniques'])) throw new RuntimeException('Enregistrez les études avant de demander leur validation.');
             $recipient=trim((string)($_POST['recipient']??''));
@@ -52,7 +60,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if(!$prepared){
                 $stamp=date('Ymd-His');
                 $reference='ODW-P'.$pid.'-'.substr($currentHash,0,10).'-'.$stamp.'-'.strtoupper(bin2hex(random_bytes(2)));
-                $pdfName='CDC_P'.$pid.'_'.substr($currentHash,0,10).'_'.substr($reference,-4).'.pdf';
+                $pdfName=($validationStep===2?'ETUDES_P':'CDC_P').$pid.'_'.substr($currentHash,0,10).'_'.substr($reference,-4).'.pdf';
                 $pdfRemote=cdcValidationNextcloudPath($pid,$pdfName);
                 $up=$nc->upload($pdfRemote,$generated['path']);
                 if(!$up['ok']) throw new RuntimeException('Le PDF archivé dans le projet n’a pas pu être envoyé sur Nextcloud : '.$up['message']);
@@ -68,7 +76,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if($prepared['status']!=='pending') throw new RuntimeException('Cette validation est déjà clôturée. Un nouveau cycle peut être ouvert depuis le CDC après modification ou refus.');
             $msgPath=cdcValidationBuildMsg(
                 $recipient,
-                ($validationStep===2?'Validation des études — ':'').cdcValidationSubject((string)$project['nom'],(string)$prepared['reference']),
+                ($validationStep===2 ? 'Validation des études — '.$project['nom'].' — '.$prepared['reference'] : cdcValidationSubject((string)$project['nom'],(string)$prepared['reference'])),
                 (string)$project['nom'],
                 (string)$prepared['reference'],
                 (string)$generated['path'],
