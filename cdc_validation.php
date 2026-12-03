@@ -54,7 +54,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if($prepared && $prepared['status']==='refusé') $prepared=null;
             if($prepared && $prepared['status']!=='pending') throw new RuntimeException('Cette validation est déjà clôturée. Modifiez le CDC ou traitez un refus pour ouvrir un nouveau cycle.');
             if($prepared){
-                $pdfPath=cdcGeneratedPdfPath($pid,(string)$project['nom'],$specs,$milestones);
+                $pdfPath=(string)$prepared['pdf_path'];
                 if(!is_file($pdfPath)||filesize($pdfPath)<=0) throw new RuntimeException('Le PDF archivé de cette validation n’est plus disponible sur le serveur. Aucun nouvel archivage n’a été effectué.');
                 $generated=['path'=>$pdfPath,'hash'=>$currentHash,'created'=>false];
             }else{

@@ -63,7 +63,9 @@ jobs:
         if: always() && github.ref == 'refs/heads/experimentation/etudes-fiches'
         with:
           name: etudes-fiches-apercus
-          path: /tmp/etudes-*.png
+          path: |
+            /tmp/etudes-*.png
+            /tmp/oddworks-meeting-preview/*.pdf
   runner:
     if: github.event_name != 'pull_request'
     needs: validate

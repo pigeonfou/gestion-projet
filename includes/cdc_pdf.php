@@ -20,7 +20,7 @@ function cdcGeneratedPdfHash(int $projectId, string $projectName, array $specs, 
 
 function cdcGeneratedPdfPath(int $projectId, string $projectName, array $specs, array $milestones): string {
     $hash = cdcGeneratedPdfHash($projectId, $projectName, $specs, $milestones);
-    return dirname(DB_PATH) . '/generated-cdc/' . $projectId . '-' . $hash . '.pdf';
+    return dirname(DB_PATH) . '/generated-cdc/' . $projectId . '-' . $hash . '-meeting-v1.pdf';
 }
 
 function cdcGeneratedPdfExists(int $projectId, string $projectName, array $specs, array $milestones): bool {
@@ -43,8 +43,8 @@ function cdcEnsureGeneratedPdf(int $projectId, string $projectName, array $specs
         throw new RuntimeException('Le dossier privé de génération des CDC n’a pas pu être créé.');
     }
 
-    $text = generateCahierText($specs, $projectName, $milestones);
-    $pdf = cdcBuildPdf($text, $projectName, ($specs['_validation_step']??1)===2 ? 'Proposition Technique' : 'CAHIER DES CHARGES');
+    require_once __DIR__.'/meeting_document.php';
+    $pdf = cdcBuildMeetingDocument($specs, $projectName, $milestones, cdcGeneratedPdfHash($projectId, $projectName, $specs, $milestones));
     $temporaryPath = tempnam($directory, '.cdc-');
     if ($temporaryPath === false) {
         throw new RuntimeException('Un fichier temporaire pour le PDF n’a pas pu être créé.');
@@ -137,7 +137,11 @@ function cdcBuildPdf(string $documentText, string $projectName, string $document
         $objects[$contentId] = '<< /Length ' . strlen($stream) . " >>\nstream\n" . $stream . "endstream";
     }
 
-    $objects[2] = '<< /Type /Pages /Kids [' . implode(' ', $pageIds) . '] /Count ' . $pageCount . ' >>';
+    return cdcPdfSerialize($objects, $pageIds);
+}
+
+function cdcPdfSerialize(array $objects, array $pageIds): string {
+    $objects[2] = '<< /Type /Pages /Kids [' . implode(' ', $pageIds) . '] /Count ' . count($pageIds) . ' >>';
     ksort($objects);
     $pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
     $offsets = [0];
