@@ -145,7 +145,7 @@ function cdcBuildMeetingDocument(array $specs, string $project, array $milestone
         $pdf->field('Jalon - '.$date, (string)($milestone['nom']??''));
     }
 
-    $pdf->section(($proposal ? '5.' : '4.').' Relevé de revue');
+    $pdf->section(($proposal ? '5.' : '4.').' Relevé de revue', 300);
     $pdf->paragraph('À compléter pendant la réunion. Reporter ensuite les conclusions et actions dans OddWorks.', 9);
     $pdf->notes('Conclusion proposée / réserves', 3);
     $pdf->notes('Actions - Responsable / échéance', 4);

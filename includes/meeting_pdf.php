@@ -96,9 +96,10 @@ final class CdcMeetingPdf {
         $this->y -= 5;
     }
 
-    public function section(string $title): void {
+    public function section(string $title, float $minimumHeight = 76): void {
         $this->context = '';
-        $this->room(76);
+        $this->section = '';
+        $this->room($minimumHeight);
         $this->section = $title;
         $this->y -= 9;
         $this->rule($this->y + 6);
