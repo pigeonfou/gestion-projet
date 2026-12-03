@@ -20,7 +20,7 @@ function cdcGeneratedPdfHash(int $projectId, string $projectName, array $specs, 
 
 function cdcGeneratedPdfPath(int $projectId, string $projectName, array $specs, array $milestones): string {
     $hash = cdcGeneratedPdfHash($projectId, $projectName, $specs, $milestones);
-    return dirname(DB_PATH) . '/generated-cdc/' . $projectId . '-' . $hash . '-meeting-v1.pdf';
+    return dirname(DB_PATH) . '/generated-cdc/' . $projectId . '-' . $hash . '-meeting-v2.pdf';
 }
 
 function cdcGeneratedPdfExists(int $projectId, string $projectName, array $specs, array $milestones): bool {
