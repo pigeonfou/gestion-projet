@@ -279,6 +279,7 @@ function cdcValidationScope(array $specs, int $step): array {
     unset($specs['composants_st']);
     if ($step === 1) { unset($specs['specs_techniques']); return $specs; }
     $specs['_validation_step'] = 2;
+    $specs['_document_type'] = 'proposition-technique';
     return $specs;
 }
 
@@ -325,4 +326,14 @@ function cdcValidationApplyReply(PDO $db, array $validation, array $result, arra
         $db->rollBack();
         throw $e;
     }
+}
+
+
+/** Les lignes techniques vides ne couvrent pas une fonction. */
+function studyFunctionsWithoutSolution(array $specs): array {
+    $covered=[];
+    foreach ($specs['specs_techniques'] ?? [] as $st) {
+        if (trim((string)($st['description']??''))!=='') $covered[(string)($st['sf']??'')]=true;
+    }
+    return array_values(array_filter($specs['fonctions']??[],static fn($sf)=>!isset($covered[(string)($sf['id']??'')])));
 }

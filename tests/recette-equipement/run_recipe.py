@@ -51,10 +51,33 @@ def decide(step,decision):
  expected=step+1
  check(state()['project']['current_step']==expected,f'Contrôleur décision R1b : étape {step} -> {expected} ({decision})')
 check(state()['project']['current_step']==2,'CDC accepté ouvre automatiquement l’étape 2')
+# An uncovered function requires a version-bound explicit confirmation.
+incomplete={**cdc,'sf_description[]':cdc['sf_description[]']+['Fonction volontairement sans solution pour tester l’avertissement'],'sf_indicateur[]':cdc['sf_indicateur[]']+['Obligatoire']}
+post('/cahier_form.php',incomplete)
+count=len(state()['validations'])
+request={'projet_id':pid,'action':'start','recipient':'validation-recette@example.invalid'}
+warning=post('/cdc_validation.php?validation_step=2',request)
+check(len(state()['validations'])==count and 'Confirmez explicitement' in warning.text,'SF sans ST : aucune génération sans confirmation')
+confirm=re.search(r'name="confirm_incomplete_hash" value="([^"]+)"',warning.text).group(1)
+post('/cdc_validation.php?validation_step=2',{**request,'confirm_incomplete_hash':confirm})
+incomplete_cycle=state()['validations'][-1]
+check(len(state()['validations'])==count+1,'Confirmation autorise la proposition incomplète')
+post('/cdc_validation.php?validation_step=2',{**request,'confirm_incomplete_hash':confirm})
+check(len(state()['validations'])==count+1,'Contenu inchangé réutilise le même cycle')
+post('/cahier_form.php',cdc)
+post('/cdc_validation.php?validation_step=2',{**request,'confirm_incomplete_hash':confirm})
+check(len(state()['validations'])==count+2,'Modification ouvre une nouvelle version indépendante')
 r=post('/cdc_validation.php?validation_step=2',{'projet_id':pid,'action':'start','recipient':'validation-recette@example.invalid'})
 (out/'demande_etudes.msg').write_bytes(r.content)
 study=state()['validations'][-1]
 check(study['validation_step']==2,'Cycle études distinct du cycle CDC')
+check(study['id']!=incomplete_cycle['id'] and study['cdc_hash']!=incomplete_cycle['cdc_hash'],'Ancienne version conservée après modification')
+check(Path(incomplete_cycle['pdf_path']).is_file(),'PDF de la version précédente conservé')
+with MapiMessage.from_file(out/'demande_etudes.msg',strict=True) as message:
+ check(message.attachments[0].filename.startswith('Proposition_Technique_'),'Pièce jointe nommée Proposition Technique')
+ check(message.attachments[0].data==Path(study['pdf_path']).read_bytes(),'Pièce jointe exacte de la version courante')
+ check('Proposition Technique' in message.body,'Demande nomme le document Proposition Technique')
+
 subprocess.run([sys.executable,str(root/'tests/recette-equipement/mail_reply.py'),study['reference'],study['pdf_path'],str(out/'reponse_etudes.msg')],check=True)
 post('/cdc_validation.php?validation_step=2',{'projet_id':pid,'action':'import','validation_id':study['id']},files={'reply_file':('reponse_etudes.msg',(out/'reponse_etudes.msg').read_bytes(),'application/vnd.ms-outlook')})
 check(state()['project']['current_step']==3,'Études acceptées ouvrent automatiquement le GO / NO GO')

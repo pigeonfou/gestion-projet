@@ -11,7 +11,7 @@ $db=getDB();
 $pid=(int)($_GET['projet_id']??$_POST['projet_id']??0);
 $validationStep=(int)($_GET['validation_step']??$_POST['validation_step']??1);
 if(!in_array($validationStep,[1,2],true)) $validationStep=1;
-$validationLabel=$validationStep===1?'CDC':'Études';
+$validationLabel=$validationStep===1?'CDC':'Proposition Technique';
 $cdcEmbedded=(($_GET['embedded']??$_POST['embedded']??'')==='1');
 if($pid<=0) redirect('projets.php');
 requerirAccesProjet($pid);
@@ -23,6 +23,7 @@ if(!$cahierId){setFlash('error','Enregistrez le cahier des charges avant de dema
 $specs=loadSpecs($cahierId);$milestones=loadJalons($cahierId);
 $specs=cdcValidationScope($specs,$validationStep);
 $currentHash=cdcGeneratedPdfHash($pid,(string)$project['nom'],$specs,$milestones);
+$uncovered=$validationStep===2 ? studyFunctionsWithoutSolution($specs) : [];
 $error='';$prepared=null;
 $cdcMode=(string)($_GET['mode']??'overview');
 if(!in_array($cdcMode,['overview','request','import','history'],true))$cdcMode='overview';
@@ -40,7 +41,9 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             }
         }
         if($action==='start'){
-            if ($validationStep===2 && empty($specs['specs_techniques'])) throw new RuntimeException('Enregistrez les études avant de demander leur validation.');
+            if ($uncovered && !hash_equals($currentHash,(string)($_POST['confirm_incomplete_hash']??''))) {
+                throw new RuntimeException('Confirmez explicitement la génération malgré les fonctions sans solution technique.');
+            }
             $recipient=trim((string)($_POST['recipient']??''));
             if(!filter_var($recipient,FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Saisissez une adresse de courriel destinataire valide.');
             if(trim((string)($specs['objectifs']??''))==='') throw new RuntimeException('Les objectifs et le contexte doivent être renseignés avant une demande de validation.');
@@ -60,7 +63,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if(!$prepared){
                 $stamp=date('Ymd-His');
                 $reference='ODW-P'.$pid.'-'.substr($currentHash,0,10).'-'.$stamp.'-'.strtoupper(bin2hex(random_bytes(2)));
-                $pdfName=($validationStep===2?'ETUDES_P':'CDC_P').$pid.'_'.substr($currentHash,0,10).'_'.substr($reference,-4).'.pdf';
+                $pdfName=($validationStep===2?'Proposition_Technique_P':'CDC_P').$pid.'_'.substr($currentHash,0,10).'_'.substr($reference,-4).'.pdf';
                 $pdfRemote=cdcValidationNextcloudPath($pid,$pdfName);
                 $up=$nc->upload($pdfRemote,$generated['path']);
                 if(!$up['ok']) throw new RuntimeException('Le PDF archivé dans le projet n’a pas pu être envoyé sur Nextcloud : '.$up['message']);
@@ -76,13 +79,13 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if($prepared['status']!=='pending') throw new RuntimeException('Cette validation est déjà clôturée. Un nouveau cycle peut être ouvert depuis le CDC après modification ou refus.');
             $msgPath=cdcValidationBuildMsg(
                 $recipient,
-                ($validationStep===2 ? 'Validation des études — '.$project['nom'].' — '.$prepared['reference'] : cdcValidationSubject((string)$project['nom'],(string)$prepared['reference'])),
+                ($validationStep===2 ? 'Validation de la Proposition Technique — '.$project['nom'].' — '.$prepared['reference'] : cdcValidationSubject((string)$project['nom'],(string)$prepared['reference'])),
                 (string)$project['nom'],
                 (string)$prepared['reference'],
                 (string)$generated['path'],
                 basename((string)$prepared['pdf_remote_path'])
             );
-            $downloadName='Demande_validation_CDC_'.preg_replace('/[^A-Za-z0-9_-]+/','_', (string)$prepared['reference']).'.msg';
+            $downloadName=($validationStep===2?'Demande_validation_Proposition_Technique_':'Demande_validation_CDC_').preg_replace('/[^A-Za-z0-9_-]+/','_', (string)$prepared['reference']).'.msg';
             header('Content-Type: application/vnd.ms-outlook');
             header('X-Content-Type-Options: nosniff');
             header('Content-Length: '.(string)filesize($msgPath));
@@ -106,6 +109,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if(stripos($parsed['subject'].' '.$parsed['body'],(string)$validation['reference'])===false) throw new RuntimeException('La référence '.$validation['reference'].' est absente du courriel. Importez la réponse à cette demande de validation.');
             $replyText=preg_replace('/^\s*>.*(?:\n|$)/m','',$parsed['body'])??$parsed['body'];
             $replyText=preg_split('/\n\s*(?:-{2,}\s*(?:Original Message|Message d’origine)|Le .{3,120} a écrit\s*:|From:\s|De\s*:\s)/iu',$replyText,2)[0]??$replyText;
+            if ($validationStep===2) $replyText=str_ireplace(['Proposition Technique Acceptée','Proposition Technique Refusée'],['CDC Accepté','CDC Refusé'],$replyText);
             if ($validationStep===2) $replyText=preg_replace('/Études (Acceptées|Refusées)/ui', 'CDC $1', $replyText);
             $replyText=str_replace(['CDC Acceptées','CDC Refusées'],['CDC Accepté','CDC Refusé'],$replyText);
             $result=cdcValidationParseDecision($replyText);
@@ -114,10 +118,10 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
             if($sender===''&&$senderEmail==='') throw new RuntimeException('L’expéditeur du courriel n’a pas pu être extrait.');
             $displaySender=$sender!==''?$sender:($senderEmail!==''?$senderEmail:'Expéditeur inconnu');
             $validatedAt=(new DateTimeImmutable((string)$parsed['date']))->setTimezone(new DateTimeZone('Europe/Paris'))->format('Y-m-d H:i:sP');
-            $info="Validation du cahier des charges\nRéférence : {$validation['reference']}\nProjet : {$project['nom']}\nObjet du courriel : {$parsed['subject']}\nRésultat : CDC ".($result['decision']==='accepté'?'Accepté':'Refusé')."\nCommentaire :\n".($result['comment']!==''?$result['comment']:'(Aucun commentaire)');
-            $info.="\n\nDate du courriel : {$validatedAt}\nPersonne ayant réalisé la validation : {$displaySender}".($senderEmail!==''?" <{$senderEmail}>":'')."\nFormat du message original : .".$ext."\nVersion du CDC : {$validation['pdf_remote_path']}\n";
+            $info="Validation — {$validationLabel}\nRéférence : {$validation['reference']}\nProjet : {$project['nom']}\nObjet du courriel : {$parsed['subject']}\nRésultat : {$validationLabel} ".($result['decision']==='accepté'?'Accepté':'Refusé')."\nCommentaire :\n".($result['comment']!==''?$result['comment']:'(Aucun commentaire)');
+            $info.="\n\nDate du courriel : {$validatedAt}\nPersonne ayant réalisé la validation : {$displaySender}".($senderEmail!==''?" <{$senderEmail}>":'')."\nFormat du message original : .".$ext."\nVersion du document : {$validation['pdf_remote_path']}\n";
             $decisionSlug=$result['decision']==='accepté'?'accepte':'refuse';
-            $zipName='Validation_CDC_'.$validation['reference'].'_'.$decisionSlug.'_'.date('Ymd-His').'.zip';
+            $zipName=($validationStep===2?'Validation_Proposition_Technique_':'Validation_CDC_').$validation['reference'].'_'.$decisionSlug.'_'.date('Ymd-His').'.zip';
             $zipPath=tempnam(sys_get_temp_dir(),'oddworks-cdc-');
             if($zipPath===false) throw new RuntimeException('Le fichier temporaire de l’archive n’a pas pu être créé.');
             try{
@@ -136,7 +140,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
                 'sender'=>$displaySender,'email'=>$senderEmail,'date'=>$validatedAt,'format'=>$ext,
                 'archive'=>$zipRemote,'user'=>(int)utilisateurCourant()['id']
             ],hash_equals((string)$validation['cdc_hash'],$freshHash));
-            setFlash('success','Réponse importée : CDC '.($result['decision']==='accepté'?'accepté':'refusé').'. Le message original et les informations extraites sont archivés dans les fichiers du projet.');
+            setFlash('success','Réponse importée : '.$validationLabel.' '.($result['decision']==='accepté'?'accepté':'refusé').'. Le message original et les informations extraites sont archivés dans les fichiers du projet.');
             redirect('cdc_validation.php?projet_id='.$pid.'&validation_step='.$validationStep.'&mode=import&complete=1'.($cdcEmbedded?'&embedded=1':''));
         }else throw new RuntimeException('Action de validation inconnue.');
     }catch(Throwable $e){
@@ -157,7 +161,7 @@ $pageTitle='Validation du CDC — '.(string)$project['nom'];
 require __DIR__.'/includes/header.php';
 ?>
 <?php if($cdcEmbedded):?><style>.cdc-embedded .header,.cdc-embedded .footer{display:none!important}.cdc-embedded{display:block;min-height:0;height:auto}.cdc-embedded .main-content{display:block;flex:none;min-height:0;width:100%;max-width:none;margin:0;padding:1rem}.cdc-embedded .card.card-body{margin:0!important;padding:0;border:0;box-shadow:none;background:transparent}.cdc-embedded .card-body>h2{display:none}.cdc-embedded .form-row{display:grid;grid-template-columns:minmax(0,1fr);align-items:stretch!important}.cdc-embedded .form-group{min-width:0!important;margin-bottom:0}.cdc-embedded .form-control{width:100%;box-sizing:border-box}.cdc-embedded form .btn{justify-self:end;max-width:100%;white-space:normal}.cdc-embedded .card-body>p{margin:0 0 1rem;line-height:1.6}.cdc-embedded form:not(.form-row){display:grid;gap:1rem}.cdc-embedded input[type=file]{max-width:100%}</style><?php endif;?>
-<?php if(!$cdcEmbedded):?><div class="page-header"><h1>Validation du cahier des charges</h1><a class="btn btn-secondary" href="<?=url('projet.php?id='.$pid.'&view=processus&step='.$validationStep)?>">Retour au projet</a></div><?php endif;?>
+<?php if(!$cdcEmbedded):?><div class="page-header"><h1>Validation — <?=e($validationLabel)?></h1><a class="btn btn-secondary" href="<?=url('projet.php?id='.$pid.'&view=processus&step='.$validationStep)?>">Retour au projet</a></div><?php endif;?>
 <?php if($error!==''):?><div class="alert alert-error" role="alert"><?=e($error)?></div><?php endif;?>
 <?php if($cdcMode==='overview'): ?>
  <div class="pf-links"><button type="button" class="btn btn-primary" data-open-validation="validationRequest">Préparer une demande</button><button type="button" class="btn btn-secondary" data-open-validation="validationImport">Importer la réponse</button></div>
@@ -167,15 +171,22 @@ require __DIR__.'/includes/header.php';
 <section class="card card-body" style="margin-bottom:1rem">
  <h2>Préparer une demande — <?=e($validationLabel)?></h2>
  <div class="cdc-dialog-intro">
-  <p class="cdc-dialog-lead">Soumettez le cahier des charges à votre interlocuteur pour validation.</p>
+  <p class="cdc-dialog-lead">Soumettez <?=e($validationLabel)?> à votre interlocuteur pour validation.</p>
   <ol class="cdc-dialog-steps">
-   <li>Renseignez le destinataire pour créer un <strong>brouillon Outlook</strong>, avec le CDC au format PDF en pièce jointe.</li>
+   <li>Renseignez le destinataire pour créer un <strong>brouillon Outlook</strong>, avec <?=e($validationLabel)?> au format PDF en pièce jointe.</li>
    <li>Ouvrez le fichier <code>.msg</code> téléchargé dans Outlook, vérifiez le message, puis envoyez-le.</li>
   </ol>
-  <p class="cdc-dialog-tip"><i class="fas fa-info-circle" aria-hidden="true"></i> Besoin de recommencer ? Tant que le CDC est inchangé et la validation en attente, OddWorks reprend la même demande et son archive.</p>
+  <p class="cdc-dialog-tip"><i class="fas fa-info-circle" aria-hidden="true"></i> Besoin de recommencer ? Tant que le document est inchangé et la validation en attente, OddWorks reprend la même demande et son archive.</p>
  </div>
  <form method="post" class="form-row" style="align-items:end;gap:1rem"><?=csrfField()?>
   <input type="hidden" name="validation_step" value="<?=$validationStep?>"><input type="hidden" name="projet_id" value="<?=$pid?>"><input type="hidden" name="action" value="start"><input type="hidden" name="embedded" value="<?=$cdcEmbedded?'1':'0'?>">
+  <?php if($uncovered): ?>
+  <div class="alert alert-warning" role="alert">
+    <strong>Des fonctions n’ont aucune solution technique renseignée.</strong>
+    <ul><?php foreach($uncovered as $sf): ?><li><?=e(($sf['id']??'').' — '.($sf['description']??''))?></li><?php endforeach;?></ul>
+    <label><input type="checkbox" name="confirm_incomplete_hash" value="<?=e($currentHash)?>" required> Je confirme la génération de la Proposition Technique et de la demande de validation malgré ces fonctions sans S.T.</label>
+  </div>
+  <?php endif; ?>
   <div class="form-group" style="flex:1;min-width:260px"><label for="recipient">Adresse e-mail du destinataire</label><input class="form-control" id="recipient" type="email" name="recipient" required value="<?=e((string)($prepared['recipient']??($latestPending['recipient']??'francois.couraud@procomm-mmc.com')))?>"></div>
   <button type="submit" class="btn btn-primary"><i class="fas fa-envelope"></i> Créer le brouillon Outlook (.msg)</button>
  </form>

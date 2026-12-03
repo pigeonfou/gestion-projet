@@ -73,7 +73,7 @@ function saveSpecs(int $cahierId, array $specs): void {
 
 function generateCahierText(array $s, string $projetNom, array $jalons = []): string {
     $lines = [];
-    $lines[] = "CAHIER DES CHARGES — " . $projetNom;
+    $lines[] = (($s['_validation_step']??1)===2 ? "Proposition Technique — " : "CAHIER DES CHARGES — ") . $projetNom;
     $lines[] = str_repeat('=', 60);
 
     $lines[] = "\n1. CONTEXTE, OBJECTIFS ET BESOINS UTILISATEURS";

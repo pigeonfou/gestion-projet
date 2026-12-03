@@ -44,7 +44,7 @@ function cdcEnsureGeneratedPdf(int $projectId, string $projectName, array $specs
     }
 
     $text = generateCahierText($specs, $projectName, $milestones);
-    $pdf = cdcBuildPdf($text, $projectName);
+    $pdf = cdcBuildPdf($text, $projectName, ($specs['_validation_step']??1)===2 ? 'Proposition Technique' : 'CAHIER DES CHARGES');
     $temporaryPath = tempnam($directory, '.cdc-');
     if ($temporaryPath === false) {
         throw new RuntimeException('Un fichier temporaire pour le PDF n’a pas pu être créé.');
@@ -80,7 +80,7 @@ function cdcPdfLiteral(string $text): string {
     return cdcPdfEscapeBytes($encoded);
 }
 
-function cdcBuildPdf(string $documentText, string $projectName): string {
+function cdcBuildPdf(string $documentText, string $projectName, string $documentTitle = 'CAHIER DES CHARGES'): string {
     $sourceLines = preg_split('/\r\n|\r|\n/', $documentText) ?: [];
     if (count($sourceLines) > 0) array_shift($sourceLines); // le titre est rendu dans l’en-tête
     if (count($sourceLines) > 0 && preg_match('/^=+$/', trim($sourceLines[0]))) array_shift($sourceLines);
@@ -112,7 +112,7 @@ function cdcBuildPdf(string $documentText, string $projectName): string {
         $pageId = 5 + ($pageIndex * 2);
         $contentId = $pageId + 1;
         $pageIds[] = $pageId . ' 0 R';
-        $stream = "0.035 0.12 0.20 rg\nBT /F2 16 Tf 48 794 Td (" . cdcPdfLiteral('CAHIER DES CHARGES') . ") Tj ET\n";
+        $stream = "0.035 0.12 0.20 rg\nBT /F2 16 Tf 48 794 Td (" . cdcPdfLiteral($documentTitle) . ") Tj ET\n";
         $stream .= "0.25 0.31 0.38 rg\nBT /F1 10 Tf 48 776 Td (" . cdcPdfLiteral($projectName) . ") Tj ET\n";
         $stream .= "0.08 0.48 0.55 RG 1.2 w 48 764 m 547 764 l S\n";
         $y = 744;
@@ -130,7 +130,7 @@ function cdcBuildPdf(string $documentText, string $projectName): string {
             }
         }
         $stream .= "0.55 0.60 0.65 RG 0.5 w 48 48 m 547 48 l S\n";
-        $footer = 'OddWorks  |  CDC généré le ' . $generatedAt . '  |  Page ' . ($pageIndex + 1) . ' / ' . $pageCount;
+        $footer = 'OddWorks  |  ' . ($documentTitle === 'CAHIER DES CHARGES' ? 'CDC' : $documentTitle) . ' généré le ' . $generatedAt . '  |  Page ' . ($pageIndex + 1) . ' / ' . $pageCount;
         $stream .= "0.35 0.40 0.45 rg\nBT /F1 8 Tf 48 32 Td (" . cdcPdfLiteral($footer) . ") Tj ET\n";
 
         $objects[$pageId] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' . $contentId . ' 0 R >>';

@@ -816,12 +816,11 @@ function stepClass(int $n, int $displayed, array $validated): string
               <?php ob_start(); ?>
               <div class="mt-3">
                 <button type="submit" form="formSpecsTech" class="btn btn-primary btn-sm"><i class="fas fa-save"></i> Enregistrer les modifications</button>
-                <a class="cdc-modal-link" href="<?= url('cahier_form.php?projet_id=' . $id . '&step=2&return_view=processus&return_step=2') ?>" class="btn btn-secondary btn-sm">Éditer les S.F. (CDC)</a>
                 <button type="button" class="btn btn-secondary" data-study-validation="request">Préparer une demande</button>
                 <button type="button" class="btn btn-secondary" data-study-validation="import">Importer la réponse</button>
                 <dialog class="cdc-validation-dialog" id="studyValidation" aria-label="Validation de l’étape 2">
-                  <header><h2>Validation des études</h2><button type="button" class="btn btn-secondary" data-close-study>Fermer</button></header>
-                  <iframe title="Validation des études" data-validation-url="<?=e(url('cdc_validation.php?projet_id='.$id.'&validation_step=2&embedded=1'))?>"></iframe>
+                  <header><h2>Validation de la Proposition Technique</h2><button type="button" class="btn btn-secondary" data-close-study>Fermer</button></header>
+                  <iframe title="Validation de la Proposition Technique" data-validation-url="<?=e(url('cdc_validation.php?projet_id='.$id.'&validation_step=2&embedded=1'))?>"></iframe>
                 </dialog>
                 <script src="<?=url('assets/js/study-validation.js?v=1')?>" defer></script>
 
@@ -1178,9 +1177,7 @@ function stepClass(int $n, int $displayed, array $validated): string
               <button type="submit" class="btn btn-danger">Refuser l'étape et revenir en correction</button>
             </form>
           <?php endif; ?>
-          <?php if ($currentStep > r1bMinStep()): ?>
-            <a class="btn btn-secondary" href="<?= url('projet.php?id=' . $id . '&view=processus&step=' . ($currentStep - 1)) ?>">Étape précédente</a>
-          <?php endif; ?>
+
         </div>
       </aside>
       </div>
