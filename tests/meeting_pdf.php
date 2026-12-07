@@ -2,6 +2,7 @@
 require_once __DIR__.'/../includes/cdc_pdf.php';
 require_once __DIR__.'/../includes/cdc_validation.php';
 require_once __DIR__.'/../includes/meeting_document.php';
+require_once __DIR__.'/../includes/meeting_tables.php';
 
 $specs=emptySpecs();
 $specs['objectifs']='Concevoir une station de mesure destinée au laboratoire. Comparer les solutions et lever les points ouverts lors de la revue technique.';
@@ -47,5 +48,24 @@ foreach ([1=>'cdc_reunion',2=>'proposition_technique_reunion'] as $step=>$name) 
         if (!str_contains($stress,cdcPdfLiteral($end))) throw new RuntimeException('Long content truncated');
     }
     file_put_contents($directory.'/'.$name.'_long.pdf',$stress);
+    $inTables=cdcBuildMeetingTables($scope,'EXEMPLE FICTIF - Station de mesure pour laboratoire',$milestones,$hash);
+    $stressTables=cdcBuildMeetingTables($long,'EXEMPLE FICTIF - Cas de pagination et de texte long',$milestones,$hash);
+    foreach ([$inTables,$stressTables] as $tablePdf) {
+        if (!str_contains($tablePdf,'/MediaBox [0 0 842 595]') || !str_contains($tablePdf,substr($hash,0,12))) {
+            throw new RuntimeException('Wrong landscape format or mismatched content reference');
+        }
+        foreach (['Mesurer la température','Relevé de revue'] as $label) {
+            if ($tablePdf === $stressTables && $label === 'Mesurer la température') continue;
+            if (!str_contains($tablePdf,cdcPdfLiteral($label))) throw new RuntimeException('Missing table text: '.$label);
+        }
+        if ($step===2 && !str_contains($tablePdf,'POINT OUVERT')) throw new RuntimeException('Uncovered S.F. missing from landscape');
+        if ($step===1 && str_contains($tablePdf,'Module existant')) throw new RuntimeException('Proposal content in the CDC');
+    }
+    foreach (['FIN_CRITERES_SF1','FIN_NOTES_SF1'] as $end) {
+        if (!str_contains($stressTables,$end)) throw new RuntimeException('Long cell content truncated: '.$end);
+    }
+    if (substr_count($stressTables,'(Crit') < 2) throw new RuntimeException('Table headers not repeated');
+    file_put_contents($directory.'/'.$name.'_tableaux.pdf',$inTables);
+    file_put_contents($directory.'/'.$name.'_tableaux_long.pdf',$stressTables);
 }
 echo "Meeting PDFs: structured estimates, uncovered requirements and long-text pagination OK\n";

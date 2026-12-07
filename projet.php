@@ -700,6 +700,7 @@ function stepClass(int $n, int $displayed, array $validated): string
           <button type="button" class="btn btn-secondary btn-sm" id="generateCdcPdf"><i class="fas fa-file-pdf" aria-hidden="true"></i> Générer/télécharger le CDC (PDF)</button>
           <button type="button" class="btn btn-secondary btn-sm" id="requestCdcValidation">Préparer une demande</button>
           <button type="button" class="btn btn-secondary btn-sm" id="importCdcReply">Importer la réponse</button>
+          <?php require __DIR__.'/includes/views/cdc_meeting_preview_links.php'; ?>
           <?php $stepEditorActions=ob_get_clean(); ?>
         <?php elseif ($currentStep === 2): ?>
           <?php
@@ -823,6 +824,7 @@ function stepClass(int $n, int $displayed, array $validated): string
                   <iframe title="Validation de la Proposition Technique" data-validation-url="<?=e(url('cdc_validation.php?projet_id='.$id.'&validation_step=2&embedded=1'))?>"></iframe>
                 </dialog>
                 <script src="<?=url('assets/js/study-validation.js?v=1')?>" defer></script>
+                <?php require __DIR__.'/includes/views/cdc_meeting_preview_links.php'; ?>
 
               </div>
               <?php $stepEditorActions = ob_get_clean(); ?>

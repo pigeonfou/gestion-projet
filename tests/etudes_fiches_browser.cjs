@@ -10,7 +10,29 @@ const assert = require('node:assert/strict');
   await page.goto(root+'/login.php');
   await page.fill('#identifiant','admin'); await page.fill('#mot_de_passe','etudes-browser-only');
   await Promise.all([page.waitForURL('**/projets.php'),page.locator('button[type=submit]').click()]);
+  async function checkMeetingPdfs(step) {
+    for (const [format, layout] of [['actuel','595 842'],['tableaux','842 595']]) {
+      const link = page.locator('[data-meeting-pdf="'+format+'"]');
+      await link.waitFor({state:'visible'});
+      const href = await link.getAttribute('href');
+      assert.equal(new URL(href, root).searchParams.get('step'), String(step));
+      const response = await page.request.get(new URL(href, root).href);
+      assert.equal(response.status(), 200);
+      assert.equal(response.headers()['content-type'], 'application/pdf');
+      assert.match(response.headers()['cache-control'], /private.*no-store/);
+      const body = (await response.body()).toString('latin1');
+      assert.ok(body.startsWith('%PDF-'));
+      assert.ok(body.includes('/MediaBox [0 0 '+layout+']'));
+      assert.ok(body.includes(step === 1 ? '(Cahier des charges)' : '(Proposition Technique)'));
+    }
+  }
+  const guest=await browser.newContext();
+  const guestPdf=await guest.request.get(root+'/cdc_meeting_preview.php?projet_id=1&step=2&format=tableaux',{maxRedirects:0});
+  assert.equal(guestPdf.status(),302);
+  assert.match(guestPdf.headers().location,/login[.]php/);
+  await guest.close();
   await page.goto(url); await page.waitForSelector('.etudes-fiches');
+  await checkMeetingPdfs(2);
   const rows=page.locator('.st-row');
   const saveStudies=page.locator('[type=submit][form=formSpecsTech]');
   assert.equal(await saveStudies.isVisible(),false);
@@ -111,6 +133,7 @@ const assert = require('node:assert/strict');
   // The first-stage cards share the existing CDC save flow.
   const cdcUrl=root+'/projet.php?id=1&view=processus&step=1&onglet=2';
   await page.goto(cdcUrl);
+  await checkMeetingPdfs(1);
   const cards=page.locator('#sfBody .cdc-sf-card');
   assert.equal(await cards.count(),2);
   await page.getByRole('button',{name:'Tout déplier',exact:true}).click();

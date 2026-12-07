@@ -9,11 +9,17 @@ final class CdcMeetingPdf {
     private array $widths;
     private const LEFT = 48;
     private const WIDTH = 499;
+    private const TABLE_LEADING = 11;
+    private const TABLE_HEADER = 25;
     private const BOTTOM = 72;
 
-    public function __construct(private string $title, private string $project, private string $version) {
+    public function __construct(private string $title, private string $project, private string $version, private bool $landscape = false) {
         $this->widths = require __DIR__.'/pdf_font_widths.php';
         $this->newPage();
+    }
+
+    private function contentWidth(): int {
+        return $this->landscape ? 746 : self::WIDTH;
     }
 
     private function encoded(string $text): string {
@@ -54,7 +60,8 @@ final class CdcMeetingPdf {
     }
 
     private function rule(float $y, string $color = '0.79 0.84 0.86'): void {
-        $this->stream .= "$color RG 0.6 w 48 $y m 547 $y l S\n";
+        $right = self::LEFT + $this->contentWidth();
+        $this->stream .= "$color RG 0.6 w 48 $y m $right $y l S\n";
     }
 
     private function short(string $text, float $width, float $size): string {
@@ -67,12 +74,14 @@ final class CdcMeetingPdf {
     private function newPage(): void {
         if ($this->stream !== '') $this->pages[] = $this->stream;
         $this->stream = '';
-        $this->drawText('OddWorks', 48, 804, 10, true, '0.05 0.36 0.43');
-        $this->drawText($this->encoded($this->title), 48, 780, 20, true, '0.06 0.16 0.22');
-        $this->drawText($this->short($this->project, 499, 10), 48, 760, 10, false, '0.30 0.38 0.43');
-        $this->drawText($this->encoded('Version de contenu '.$this->version), 48, 742, 8, false, '0.30 0.38 0.43');
-        $this->rule(732);
-        $this->y = 714;
+        $top = $this->landscape ? 557 : 804;
+        $width = $this->contentWidth();
+        $this->drawText('OddWorks', 48, $top, 10, true, '0.05 0.36 0.43');
+        $this->drawText($this->encoded($this->title), 48, $top - 24, 20, true, '0.06 0.16 0.22');
+        $this->drawText($this->short($this->project, $width, 10), 48, $top - 44, 10, false, '0.30 0.38 0.43');
+        $this->drawText($this->encoded('Version de contenu '.$this->version), 48, $top - 62, 8, false, '0.30 0.38 0.43');
+        $this->rule($top - 72);
+        $this->y = $top - 90;
         if ($this->section !== '') {
             $this->drawText($this->short($this->section.' / suite', 499, 9), 48, $this->y, 9, true, '0.05 0.36 0.43');
             $this->y -= 19;
@@ -88,7 +97,7 @@ final class CdcMeetingPdf {
     }
 
     public function paragraph(string $text, float $size = 10.5, bool $bold = false, string $color = '0.12 0.18 0.23'): void {
-        foreach ($this->wrap($text, $size, $bold, self::WIDTH) as $line) {
+        foreach ($this->wrap($text, $size, $bold, $this->contentWidth()) as $line) {
             $this->room($size + 5);
             $this->drawText($line, self::LEFT, $this->y, $size, $bold, $color);
             $this->y -= $size + 5;
@@ -153,6 +162,47 @@ final class CdcMeetingPdf {
         }
     }
 
+    /** Draw a table; repeat its header and split even a single very long row across pages. */
+    public function table(array $headers, array $widths, array $rows): void {
+        if (!$rows) return;
+        $this->room(self::TABLE_HEADER + self::TABLE_LEADING * 2 + 9);
+        $this->tableCells(array_map(fn($label) => [$this->encoded($label)], $headers), $widths, 1, self::TABLE_HEADER, true, false);
+        foreach (array_values($rows) as $index => $row) {
+            $cells = array_map(fn($value, $width) => $this->wrap((string)$value, 9, false, $width - 12), $row, $widths);
+            $count = max(array_map('count', $cells));
+            for ($offset = 0; $offset < $count;) {
+                $capacity = (int)floor(($this->y - self::BOTTOM - 9) / self::TABLE_LEADING);
+                if ($capacity < 1 || ($offset === 0 && $capacity < min(2, $count))) {
+                    $this->newPage();
+                    $this->tableCells(array_map(fn($label) => [$this->encoded($label)], $headers), $widths, 1, self::TABLE_HEADER, true, false);
+                    $capacity = (int)floor(($this->y - self::BOTTOM - 9) / self::TABLE_LEADING);
+                }
+                $lines = min($capacity, $count - $offset);
+                $part = array_map(static fn($cell) => array_slice($cell, $offset, $lines), $cells);
+                if ($offset > 0 && $part[0] === [] && $widths[0] >= 55) $part[0] = ['(suite)'];
+                $this->tableCells($part, $widths, $lines, $lines * self::TABLE_LEADING + 9, false, $index % 2 === 0);
+                $offset += $lines;
+            }
+        }
+        $this->y -= 13;
+    }
+
+    private function tableCells(array $cells, array $widths, int $lines, float $height, bool $header, bool $stripe): void {
+        $x = self::LEFT;
+        $bottom = $this->y - $height;
+        foreach ($widths as $i => $width) {
+            $fill = $header ? '0.05 0.30 0.37' : ($stripe ? '0.93 0.96 0.97' : '1 1 1');
+            $this->stream .= "$fill rg 0.77 0.83 0.85 RG 0.45 w $x $bottom $width $height re B\n";
+            $y = $this->y - ($header ? 16 : 12);
+            foreach (array_slice($cells[$i] ?? [], 0, $lines) as $line) {
+                $this->drawText($line, $x + 6, $y, 9, $header, $header ? '1 1 1' : '0.12 0.18 0.23');
+                $y -= self::TABLE_LEADING;
+            }
+            $x += $width;
+        }
+        $this->y = $bottom;
+    }
+
     public function finish(): string {
         $this->pages[] = $this->stream;
         $objects = [
@@ -163,10 +213,12 @@ final class CdcMeetingPdf {
         $pageIds = [];
         foreach ($this->pages as $i => $stream) {
             $footer = 'OddWorks | Support de revue | '.date('d/m/Y').' | Page '.($i + 1).' / '.count($this->pages);
-            $stream .= "0.79 0.84 0.86 RG 0.6 w 48 48 m 547 48 l S\n";
+            $right = self::LEFT + $this->contentWidth();
+            $stream .= "0.79 0.84 0.86 RG 0.6 w 48 48 m $right 48 l S\n";
             $stream .= '0.30 0.38 0.43 rg BT /F1 8 Tf 48 32 Td ('.cdcPdfLiteral($footer).") Tj ET\n";
             $page = 5 + $i * 2; $content = $page + 1; $pageIds[] = "$page 0 R";
-            $objects[$page] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents $content 0 R >>";
+            $media = $this->landscape ? '842 595' : '595 842';
+            $objects[$page] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 $media] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents $content 0 R >>";
             $objects[$content] = '<< /Length '.strlen($stream)." >>\nstream\n".$stream."endstream";
         }
         return cdcPdfSerialize($objects, $pageIds);
